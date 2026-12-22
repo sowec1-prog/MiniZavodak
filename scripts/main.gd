@@ -33,6 +33,7 @@ var _current_race: Node
 var _pending_binding: String = ""
 var _laps_option: OptionButton
 var _field_size_option: SpinBox
+var _language_button: MenuButton
 
 func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -56,23 +57,68 @@ func _unhandled_input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
 
 func _show_main_menu() -> void:
-    _new_page()
-    var center := _centered_column(600)
-    var title := _label("MINI ZÁVOĎÁK", 48, Color("#f4bd4f"))
-    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    center.add_child(title)
-    var subtitle := _label("Malá auta. Velké domácí okruhy.", 19, Color("#b9c9cc"))
+    _new_page(true)
+    var panel := PanelContainer.new()
+    panel.position = Vector2(38, 34)
+    panel.size = Vector2(448, 650)
+    var panel_style := StyleBoxFlat.new()
+    panel_style.bg_color = Color(0.045, 0.075, 0.10, 0.91)
+    panel_style.border_color = Color(0.94, 0.72, 0.37, 0.90)
+    panel_style.set_border_width_all(2)
+    panel_style.set_corner_radius_all(20)
+    panel_style.content_margin_left = 25
+    panel_style.content_margin_right = 25
+    panel_style.content_margin_top = 18
+    panel_style.content_margin_bottom = 18
+    panel.add_theme_stylebox_override("panel", panel_style)
+    _screen_root.add_child(panel)
+
+    var column := VBoxContainer.new()
+    column.alignment = BoxContainer.ALIGNMENT_CENTER
+    column.add_theme_constant_override("separation", 12)
+    panel.add_child(column)
+    var kicker := _label("ZÁVODY NA KUCHYŇSKÉM STOLE", 13, Color("#f4bd4f"))
+    kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(kicker)
+    var title_top := _label("Mini", 58, Color("#fff4db"))
+    title_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title_top.add_theme_color_override("font_outline_color", Color("#17242b"))
+    title_top.add_theme_constant_override("outline_size", 5)
+    column.add_child(title_top)
+    var title_bottom := _label("ZÁVOĎÁK", 50, Color("#ff8b38"))
+    title_bottom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title_bottom.add_theme_color_override("font_outline_color", Color("#402319"))
+    title_bottom.add_theme_constant_override("outline_size", 4)
+    column.add_child(title_bottom)
+    var subtitle := _label("Malá auta. Velké domácí okruhy.", 16, Color("#e9dfcc"))
     subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    center.add_child(subtitle)
-    _add_gap(center, 20)
-    _add_menu_button(center, "LOBBY", _show_lobby)
-    _add_menu_button(center, "SINGLEPLAYER", _show_singleplayer, true)
-    _add_menu_button(center, "MULTIPLAYER", _show_multiplayer)
-    _add_menu_button(center, "NASTAVENÍ", _show_settings)
-    _add_menu_button(center, "UKONČIT", func(): get_tree().quit())
-    var footer := _label("SOWEC GAME  •  PRACOVNÍ PROTOTYP", 13, Color("#819399"))
+    column.add_child(subtitle)
+    _add_gap(column, 10)
+    _add_menu_button(column, "Singleplayer  ›", _show_singleplayer, true)
+    _add_menu_button(column, "Multiplayer  ›", _show_multiplayer)
+    _add_menu_button(column, "Lobby  ›", _show_lobby)
+    _add_menu_button(column, "Nastavení  ›", _show_settings)
+    _add_gap(column, 2)
+    var quit_button := _add_menu_button(column, "Ukončit hru", func(): get_tree().quit())
+    quit_button.custom_minimum_size.y = 42
+    quit_button.add_theme_font_size_override("font_size", 15)
+    var footer := _label("WASD / ŠIPKY  •  ESC = PAUZA", 12, Color("#c7c9c4"))
     footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    center.add_child(footer)
+    column.add_child(footer)
+
+    _language_button = MenuButton.new()
+    _language_button.text = "CZ"
+    _language_button.icon = load("res://assets/backgrounds/flag_cz.png")
+    _language_button.tooltip_text = "Jazyk: Čeština"
+    _language_button.position = Vector2(1084, 20)
+    _language_button.custom_minimum_size = Vector2(162, 52)
+    _language_button.size = Vector2(162, 52)
+    _style_button(_language_button)
+    var language_popup := _language_button.get_popup()
+    language_popup.add_item("Čeština  ✓", 0)
+    language_popup.add_item("English — připravuje se", 1)
+    language_popup.set_item_disabled(1, true)
+    _screen_root.add_child(_language_button)
 
 func _show_singleplayer() -> void:
     _new_page()
@@ -328,28 +374,25 @@ func _start_race(laps: int, field_size: int, vehicle_id: String = "racecar", map
     add_child(race)
     _current_race = race
 
-func _new_page() -> void:
+func _new_page(menu: bool = false) -> void:
     _clear_page()
     _screen_root = Control.new()
     _screen_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(_screen_root)
-    var background := ColorRect.new()
-    background.color = Color("#18242b")
+    var background := TextureRect.new()
+    background.texture = load("res://assets/backgrounds/menu_table.png")
+    background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    background.stretch_mode = TextureRect.STRETCH_SCALE
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     _screen_root.add_child(background)
-    var glow := ColorRect.new()
-    glow.color = Color(0.13, 0.36, 0.35, 0.24)
-    glow.position = Vector2(70, 95)
-    glow.size = Vector2(270, 270)
-    _screen_root.add_child(glow)
-    var accent := ColorRect.new()
-    accent.color = Color(0.55, 0.29, 0.18, 0.28)
-    accent.position = Vector2(920, 420)
-    accent.size = Vector2(290, 190)
-    _screen_root.add_child(accent)
+    var tint := ColorRect.new()
+    tint.color = Color(0.035, 0.045, 0.055, 0.18 if menu else 0.55)
+    tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _screen_root.add_child(tint)
 
 func _clear_page() -> void:
     _pending_binding = ""
+    _language_button = null
     if is_instance_valid(_current_race):
         _current_race.queue_free()
     _current_race = null
@@ -384,18 +427,20 @@ func _add_back_button(parent: VBoxContainer) -> void:
 func _add_menu_button(parent: VBoxContainer, text: String, callback: Callable, primary: bool = false) -> Button:
     var button := Button.new()
     button.text = text
-    button.custom_minimum_size = Vector2(0, 48)
+    button.custom_minimum_size = Vector2(0, 56)
     _style_button(button, primary)
     button.pressed.connect(callback)
     parent.add_child(button)
     return button
 
 func _style_button(button: Button, primary: bool = false) -> void:
-    button.add_theme_font_size_override("font_size", 17)
+    button.add_theme_font_size_override("font_size", 20)
     button.add_theme_color_override("font_color", Color("#17242b" if primary else "#e8e4de"))
     button.add_theme_color_override("font_hover_color", Color("#17242b"))
     var normal := StyleBoxFlat.new()
     normal.bg_color = Color("#f4bd4f" if primary else "#2c3b43")
+    normal.border_color = Color("#fff0c8" if primary else "#9ba6a5")
+    normal.set_border_width_all(2)
     normal.corner_radius_top_left = 10
     normal.corner_radius_top_right = 10
     normal.corner_radius_bottom_left = 10
@@ -407,6 +452,8 @@ func _style_button(button: Button, primary: bool = false) -> void:
     button.add_theme_stylebox_override("normal", normal)
     var hover := normal.duplicate()
     hover.bg_color = Color("#ffd36d" if primary else "#3a505a")
+    hover.shadow_color = Color(0.02, 0.04, 0.05, 0.25)
+    hover.shadow_size = 7
     button.add_theme_stylebox_override("hover", hover)
     var pressed := normal.duplicate()
     pressed.bg_color = Color("#d79e31" if primary else "#21323a")

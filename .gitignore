@@ -1,6 +1,7 @@
 .godot/
 .export/
 build/
+hraj.exe
 __pycache__/
 *.tmp
 .env

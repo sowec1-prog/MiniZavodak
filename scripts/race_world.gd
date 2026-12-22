@@ -26,6 +26,7 @@ var obstacles: Array = []
 var surface_hazards: Array = []
 var pockets: Array = []
 var _ad_textures: Dictionary = {}
+var _surface_textures: Dictionary = {}
 var cars: Array = []
 var progress: Array = []
 var cameras_by_player: Dictionary = {}
@@ -64,6 +65,7 @@ func _ready() -> void:
     obstacles = layout.obstacles
     surface_hazards = layout.surface_hazards
     pockets = layout.pockets
+    _load_surface_textures()
     _load_ad_textures()
     _build_render_track()
     _spawn_field()
@@ -196,6 +198,11 @@ func _load_ad_textures() -> void:
         "book_odkaz": load("res://assets/ads/book_odkaz.png"),
         "dokonalakava": load("res://assets/ads/dokonalakava.png"),
     }
+
+func _load_surface_textures() -> void:
+    _surface_textures = {}
+    for surface in ["kitchen", "workshop", "garden", "bath", "billiards"]:
+        _surface_textures[surface] = load("res://assets/backgrounds/surface_%s.png" % surface) as Texture2D
 
 func _is_offroad(point: Vector2) -> bool:
     var nearest := _distance_to_closed_route(point, track)
@@ -441,6 +448,8 @@ func _draw() -> void:
             _draw_garden_background()
         "bath":
             _draw_bath_background()
+        "billiards":
+            _draw_billiards_background()
         _:
             _draw_kitchen_background()
     _draw_generated_props()
@@ -563,10 +572,14 @@ func _draw_generated_prop(prop: Dictionary) -> void:
             else:
                 draw_rect(Rect2(-size * 0.5, size), Color("#d5a35b"), true)
             draw_rect(Rect2(-size * 0.5, size), Color("#423832"), false, 2.0)
+            draw_line(Vector2(-size.x * 0.43, -size.y * 0.43), Vector2(size.x * 0.35, -size.y * 0.43), Color(1.0, 0.91, 0.70, 0.55), 1.8, true)
+            draw_line(Vector2(-size.x * 0.43, -size.y * 0.43), Vector2(-size.x * 0.43, size.y * 0.40), Color(1.0, 0.91, 0.70, 0.34), 1.2, true)
         "coffee_cup":
             draw_circle(Vector2.ZERO, radius, Color("#f5eee0"))
             draw_circle(Vector2.ZERO, radius * 0.72, Color("#70452f"))
             draw_arc(Vector2(radius * 0.86, 0.0), radius * 0.48, -PI * 0.55, PI * 0.55, 16, Color("#f5eee0"), 4.0, true)
+            draw_arc(Vector2.ZERO, radius * 0.83, PI * 1.12, PI * 1.80, 18, Color(1.0, 0.98, 0.89, 0.75), 2.0, true)
+            draw_arc(Vector2.ZERO, radius * 0.60, PI * 1.08, PI * 1.62, 16, Color(0.98, 0.76, 0.48, 0.68), 1.5, true)
             if texture != null:
                 draw_texture_rect(texture, Rect2(Vector2(-radius * 0.48, -5.0), Vector2(radius * 0.96, 10.0)), false)
         "coffee_bag":
@@ -593,13 +606,18 @@ func _draw_generated_prop(prop: Dictionary) -> void:
             draw_circle(Vector2.ZERO, radius - 4.0, Color("#bd7950"))
             draw_circle(Vector2.ZERO, radius - 9.0, Color("#53382d"))
             draw_arc(Vector2(radius - 1.0, 0.0), 9.0, -PI * 0.55, PI * 0.55, 16, Color("#efe7d8"), 3.0, true)
+            draw_arc(Vector2.ZERO, radius - 1.0, PI * 1.15, PI * 1.72, 18, Color(1.0, 0.98, 0.89, 0.82), 2.2, true)
+            draw_arc(Vector2(-3.0, -3.0), radius - 12.0, PI * 1.1, PI * 1.65, 16, Color(0.98, 0.75, 0.48, 0.72), 1.5, true)
         "plate":
             draw_circle(Vector2.ZERO, radius + 4.0, Color("#f1ecdf"))
             draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, Color("#d7cdb9"), 2.0, true)
             draw_circle(Vector2.ZERO, radius - 8.0, Color("#e7e0d1"))
+            draw_arc(Vector2.ZERO, radius + 1.0, PI * 1.1, PI * 1.75, 24, Color(1.0, 0.99, 0.92, 0.85), 2.0, true)
+            draw_circle(Vector2(-radius * 0.18, -radius * 0.20), maxf(2.0, radius * 0.08), Color(1.0, 1.0, 1.0, 0.40))
         "cutlery", "wrench", "screwdriver", "cue":
             draw_line(Vector2(-radius, radius * 0.6), Vector2(radius, -radius * 0.6), Color("#42494b"), 9.0, true)
             draw_line(Vector2(-radius, radius * 0.6), Vector2(radius, -radius * 0.6), Color("#c7cecb"), 4.0, true)
+            draw_line(Vector2(-radius * 0.72, radius * 0.42), Vector2(radius * 0.68, -radius * 0.43), Color(1.0, 1.0, 0.96, 0.75), 1.1, true)
         "bolt", "nut", "screw":
             _draw_regular_polygon(Vector2.ZERO, radius, 6, Color("#bbc4c5"), Color("#536067"))
         "flower_pot":
@@ -726,26 +744,17 @@ func _draw_regular_polygon(center: Vector2, radius: float, sides: int, fill: Col
 
 func _draw_kitchen_background() -> void:
     draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#d9d3c7"), true)
-    for x in range(0, int(WORLD_SIZE.x), 100):
-        draw_line(Vector2(x, 0), Vector2(x, WORLD_SIZE.y), Color(0.38, 0.44, 0.46, 0.12), 1.0)
-    for y in range(0, int(WORLD_SIZE.y), 100):
-        draw_line(Vector2(0, y), Vector2(WORLD_SIZE.x, y), Color(0.38, 0.44, 0.46, 0.12), 1.0)
-    draw_rect(Rect2(115, 100, 1710, 1235), Color("#70452f"), true)
-    draw_rect(Rect2(136, 121, 1668, 1193), Color("#bd8755"), true)
-    for i in range(16):
-        var y := 150.0 + i * 72.0
-        draw_line(Vector2(150, y), Vector2(1785, y + sin(float(i) * 0.8) * 9.0), Color(0.30, 0.17, 0.11, 0.13), 2.0, true)
+    draw_rect(Rect2(115, 100, 1710, 1235), Color("#51301f"), true)
+    draw_rect(Rect2(126, 111, 1688, 1213), Color("#e1ba83"), true)
+    _draw_surface_texture("kitchen", Rect2(136, 121, 1668, 1193))
     draw_rect(Rect2(152, 137, 1636, 1160), Color(0.22, 0.12, 0.07, 0.0), false, 4.0)
     _draw_kitchen_props()
 
 func _draw_workshop_background() -> void:
     draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#49545a"), true)
-    for x in range(0, int(WORLD_SIZE.x), 110):
-        draw_line(Vector2(x, 0), Vector2(x, WORLD_SIZE.y), Color(0.76, 0.80, 0.78, 0.12), 1.0)
-    for y in range(0, int(WORLD_SIZE.y), 110):
-        draw_line(Vector2(0, y), Vector2(WORLD_SIZE.x, y), Color(0.76, 0.80, 0.78, 0.12), 1.0)
-    draw_rect(Rect2(112, 98, 1715, 1238), Color("#553b2f"), true)
-    draw_rect(Rect2(136, 122, 1668, 1190), Color("#a37b58"), true)
+    draw_rect(Rect2(112, 98, 1715, 1238), Color("#50372a"), true)
+    draw_rect(Rect2(125, 111, 1690, 1210), Color("#d5c7aa"), true)
+    _draw_surface_texture("workshop", Rect2(136, 122, 1668, 1190))
     for i in range(13):
         draw_line(Vector2(155, 165 + i * 87), Vector2(1780, 145 + i * 87), Color(0.18, 0.10, 0.07, 0.13), 2.0, true)
     draw_circle(Vector2(990, 670), 84.0, Color("#46525a"))
@@ -779,7 +788,7 @@ func _draw_workshop_background() -> void:
         draw_circle(speck, 3.0, Color("#454137"))
 
 func _draw_garden_background() -> void:
-    draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#5b8d55"), true)
+    _draw_surface_texture("garden", Rect2(Vector2.ZERO, WORLD_SIZE))
     for i in range(90):
         var x := float((i * 197 + 31) % int(WORLD_SIZE.x))
         var y := float((i * 113 + 59) % int(WORLD_SIZE.y))
@@ -831,7 +840,7 @@ func _draw_bath_background() -> void:
     draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#d9d5cc"), true)
     draw_rect(Rect2(102, 80, 1740, 1260), Color("#788895"), true)
     draw_rect(Rect2(124, 102, 1696, 1216), Color("#f1f0e9"), true)
-    draw_rect(Rect2(155, 133, 1634, 1152), Color("#4d9fbd"), true)
+    _draw_surface_texture("bath", Rect2(155, 133, 1634, 1152))
     for i in range(34):
         var x := float((i * 173 + 65) % 1600) + 175.0
         var y := float((i * 257 + 125) % 1120) + 145.0
@@ -860,6 +869,25 @@ func _draw_bath_background() -> void:
     draw_rect(Rect2(326, 978, 27, 16), Color("#e8efea"), true)
     draw_rect(Rect2(345, 968, 26, 8), Color("#e8efea"), true)
     draw_circle(Vector2(333, 1028), 7.0, Color("#f5f2e7"))
+
+func _draw_billiards_background() -> void:
+    draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#d8c6a9"), true)
+    draw_rect(Rect2(92, 75, 1815, 1285), Color("#49301f"), true)
+    draw_rect(Rect2(108, 91, 1783, 1253), Color("#875832"), true)
+    draw_rect(Rect2(142, 125, 1715, 1185), Color("#d2a16a"), true)
+    _draw_surface_texture("billiards", Rect2(177, 160, 1645, 1115))
+    draw_rect(Rect2(177, 160, 1645, 1115), Color(0.04, 0.08, 0.05, 0.0), false, 5.0)
+    for pocket_point in [Vector2(185, 168), Vector2(1000, 168), Vector2(1814, 168), Vector2(185, 1268), Vector2(1000, 1268), Vector2(1814, 1268)]:
+        draw_circle(pocket_point + Vector2(4, 6), 28.0, Color(0.08, 0.05, 0.03, 0.34))
+        draw_circle(pocket_point, 25.0, Color("#38271d"))
+        draw_arc(pocket_point - Vector2(2, 3), 20.0, PI, TAU, 24, Color("#d8b27d"), 3.0, true)
+    draw_line(Vector2(350, 160), Vector2(350, 1275), Color(0.92, 0.87, 0.70, 0.17), 2.0, true)
+    draw_arc(Vector2(350, 715), 145.0, -PI * 0.5, PI * 0.5, 32, Color(0.92, 0.87, 0.70, 0.17), 2.0, true)
+
+func _draw_surface_texture(surface_id: String, destination: Rect2) -> void:
+    var texture: Texture2D = _surface_textures.get(surface_id)
+    if texture != null:
+        draw_texture_rect(texture, destination, false)
 
 func _draw_bath_duck(center: Vector2) -> void:
     draw_circle(center + Vector2(4.0, 9.0), 45.0, Color(0.08, 0.22, 0.29, 0.24))

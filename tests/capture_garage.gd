@@ -13,6 +13,10 @@ func _capture() -> void:
     var main = MainScene.instantiate()
     root.add_child(main)
     await process_frame
+    main._show_main_menu()
+    await process_frame
+    await process_frame
+    _save_capture("main-menu.png")
     main._show_singleplayer()
     await process_frame
     await process_frame
@@ -44,7 +48,7 @@ func _capture() -> void:
 
     main.queue_free()
     await process_frame
-    print("SCREENSHOTS: garage plus kitchen, workshop, garden, bath and billiards maps at 1280x720")
+    print("SCREENSHOTS: main menu, garage, and kitchen, workshop, garden, bath and billiards maps at 1280x720")
     quit(0)
 
 func _save_capture(filename: String) -> void:

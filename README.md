@@ -11,13 +11,15 @@ Godot 4 projekt pro Windows. Kód i grafika jsou vlastní; hra používá jen ob
 - Kuchyňské knihy Arila/Odkaz a Dokonalá káva používají vyměnitelné obrázky z `assets/ads/`; jejich místa se generují podle seedu.
 - Vozidla mají individuální rychlost, zrychlení, ovladatelnost a hmotnost. Simulace člunu používá vodní režim.
 - Seedovaná trať s okraji, startovní čárou a checkpointy; počítání kol a kamera hráče.
-- Vozidla používají vlastní PNG sprity generované v konzistentním stylu; karoserie mají tvarové rozdíly, lesk, okna, světla, kola a disky. Mapy se kreslí procedurálně s tematickými rekvizitami; závody vykreslují smykové stopy, prach a vodní brázdu.
+- Vozidla používají vlastní PNG sprity v konzistentním top-down stylu; karoserie mají rozdílné tvary, lesk, okna, světla, kola a disky. Pět tematických povrchů má vlastní originální texturu se směrovým teplým světlem; props mají vrstvené stíny a odlesky. Závody vykreslují smykové stopy, prach a vodní brázdu.
+- Hlavní menu používá vlastní scénu kuchyňského stolu, velký titul, jasnou hierarchii čtyř hlavních tlačítek a českou vlaječku v rohu. Přepnutí do angličtiny zatím není implementované.
 - Menu nastavení ovládání/zvuku a syntetické zvukové stopy.
 
 ## Vizuální náhledy
 
 Aktuální kontrolní snímky 1280×720 jsou ve složce `screenshots/`:
 
+- `main-menu.png` — hlavní menu na kuchyňském stole
 - `garage.png` — garáž a výběr vozu
 - `map-kitchen.png` — kuchyňský stůl
 - `map-workshop.png` — dílenský stůl
@@ -26,6 +28,16 @@ Aktuální kontrolní snímky 1280×720 jsou ve složce `screenshots/`:
 - `map-billiards.png` — kulečníkový stůl
 
 PNG zdrojové sprity jsou v `assets/vehicles/`; regenerují se příkazem `python tools/generate_vehicle_sprites.py` (Pillow je potřeba jen pro regeneraci, ne pro hraní).
+
+Pět herních povrchů, stolní scénu menu a vlaječku lze obnovit příkazem `python tools/generate_surface_assets.py` (Pillow je potřeba jen pro regeneraci).
+
+PNG zdrojové sprity a ikona aplikace jsou ve složce `assets/`. Ikonu Windows tvoří `assets/icon.ico`; obnoví se příkazem `python tools/generate_app_icon.py`.
+
+## Export Windows a instalátor
+
+Exportní preset `Windows Desktop` vytvoří samostatný spustitelný soubor `hraj.exe` v kořeni projektu. Ikona Windows z `assets/icon.ico` se vloží do souboru EXE. `hraj.exe` je v Gitu ignorovaný; hotové binární soubory patří do GitHub Release.
+
+Po exportu `hraj.exe` sestav český uživatelský instalátor příkazem Inno Setup 6 nad `installer/MiniZavodak.iss`. Výstup je `build/MiniZavodak-setup.exe`; instaluje do uživatelské složky Programy, vytvoří zástupce v nabídce Start, nabídne zástupce na ploše a zaregistruje běžnou odinstalaci ve Windows.
 
 ## Spuštění
 
@@ -63,6 +75,7 @@ godot --headless --path . --script tests/test_main_flow.gd
 godot --headless --path . --script tests/test_track_generation.gd
 godot --headless --path . --script tests/test_environment_generation.gd
 godot --headless --path . --script tests/test_environment_integration.gd
+godot --headless --path . --script tests/test_visual_style.gd
 ```
 
 Snímky se pořizují v běžícím rendereru (ne headless):
@@ -71,4 +84,4 @@ Snímky se pořizují v běžícím rendereru (ne headless):
 godot --path . --script tests/capture_garage.gd
 ```
 
-Snímky tratí pořizuje skutečná závodní scéna při rozlišení 1280×720 se sledovací kamerou hry; patří sem i kulečníková mapa.
+Snímky menu, garáže a všech pěti map pořizuje skutečná Godot scéna při rozlišení 1280×720; herní mapy používají běžnou sledovací kameru hry.
