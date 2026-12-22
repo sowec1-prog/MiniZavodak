@@ -13,7 +13,9 @@
 - Chráněné `scripts/main.gd`, `scripts/vehicle_palette.gd`, `menu_table.png` a `garage_shelves.png` jsou SHA-256 shodné s počátkem zadání. Menu ani garáž se neměnily.
 - Windows export **147 285 360 B**, instalátor **64 629 696 B**. Přes běžné menu a garáž byl spuštěn přesný nový export a vizuálně ověřena nová kuchyň. Instalace do izolované scratch složky, shoda nainstalovaného EXE a vytvoření Start zástupce PASS; následná odinstalace odstranila soubory, nově vytvořeného zástupce i registrační záznam. Před testem nebyla existující instalace ani dotčený zástupce. Desktopový zástupce nebyl v tomto testu zvolen.
 - Pomoc IA při implementaci, originálním renderu a ověřování. Toto není fyzický test ani ověření online multiplayeru.
-- Publikace této dodávky je zaznamenána v navazujícím odstavci po vzdáleném ověření.
+- Publikováno a vzdáleně ověřeno: zdrojový commit **`97c1589be7dbce274e27d3a9792cf9f3de4e81fd`** na `main`; všech 29 souborů dodávky má shodné Git blob ID na `origin/main`. Tento záznam je v následném dokumentačním commitu.
+- Stejný Release **`v1.0.0` / ID `492655600`** přepsán v místě, bez nové verze: `hraj.exe` **147 285 360 B**, asset `922908198`, SHA-256 `673600b6464540e2c3f12e17e7399a6285d012bf7b50ddc7f618ab44bc2c89b4`; `MiniZavodak-setup.exe` **64 629 696 B**, asset `922915425`, SHA-256 `9d1dd402bd747382f11e9448acc6ef02f7fd23ca9560e77c77c7c2a561f1c417`. API read-back ověřil tag, ID, názvy, velikosti a digesty; staré zálohy byly odstraněny až po ověření obou nových souborů.
+- Předchozí místní změna `screenshots/race-kitchen.png` a nesouvisející artefakt `NUL` zůstaly mimo commit a nebyly smazány.
 
 ## Historie: první kuchyňská dodávka — následující údaje jsou starší
 
