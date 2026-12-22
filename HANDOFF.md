@@ -9,7 +9,8 @@
 - Godot 4.7.2: nově sestavený `hraj.exe` **132 253 648 B**; skutečné okno exportu 1280×720 zachyceno přes Win32 PrintWindow a vizuálně ověřeno s novou garáží.
 - Inno Setup 6.7.3: `build/MiniZavodak-setup.exe` **49 845 735 B**, sestavení PASS. Instalace/odinstalace této nové sestavy nebyla znovu prováděna.
 - Síťový test ověřuje barvy v lokálním host/client harnessu, nikoli plnou online hru z UI.
-- Publikace: repo `sowec1-prog/MiniZavodak`, `main`; zachovat Release `v1.0.0`, ID `492655600`. Přesný commit a dokončení Release doplnit po vzdáleném read-backu.
+- Publikace dokončena: zdrojový commit `db930c4c663165d73f059c8ecb2f0d4884380313` pushnutý na `main`; fetch/read-back potvrdil shodný SHA i strom menu, pozadí a screenshotů.
+- Stávající Release `v1.0.0`, ID `492655600`, přepsán v místě: `hraj.exe` asset ID `922516034` (**132 253 648 B**) a instalátor ID `922522654` (**49 845 735 B**). API read-back ověřil názvy, velikosti i SHA-256 digesty; záložní staré assety odstraněny až po ověření. Tag/verze zachovány. Tento záznam je v navazujícím dokumentačním commitu.
 - Necommitovat `NUL`, EXE, cache, přístupové údaje ani lokální profily.
 - Pozor: starší `tools/generate_surface_assets.py` umí přepsat dodané `menu_table.png`; bez záměru nahrazovat nové pozadí jej znovu nespouštět.
 
