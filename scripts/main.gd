@@ -17,6 +17,12 @@ const CONTROL_TEXT_KEYS := {
     "steer_left": "controls.steer_left",
     "steer_right": "controls.steer_right",
 }
+const MENU_ICON_PATHS := {
+    "menu.singleplayer": "res://assets/ui/menu_play.png",
+    "menu.multiplayer": "res://assets/ui/menu_people.png",
+    "menu.lobby": "res://assets/ui/menu_lobby.png",
+    "menu.settings": "res://assets/ui/menu_settings.png",
+}
 var _localization = GameLocalizationScript.new()
 var _active_page: String = "main"
 var _selected_car: String = "racecar"
@@ -75,21 +81,45 @@ func _on_language_option_selected(item_id: int) -> void:
         return
     _set_language(languages[item_id])
 
-func _add_language_selector() -> void:
+func _add_language_selector(menu: bool = false) -> void:
     _language_button = MenuButton.new()
+    _language_button.name = "LanguageSelector"
     var language := _language()
-    _language_button.text = _localization.get_badge(language)
+    _language_button.text = _localization.get_badge(language) + ("  ▼" if menu else "")
     _language_button.icon = load(_localization.get_flag_path(language))
     _language_button.tooltip_text = _localization.get_native_name(language)
-    _language_button.position = Vector2(1096, 18)
-    _language_button.custom_minimum_size = Vector2(146, 48)
-    _language_button.size = Vector2(146, 48)
-    _style_button(_language_button)
+    if menu:
+        _language_button.position = Vector2(1068, 20)
+        _language_button.custom_minimum_size = Vector2(180, 52)
+        _language_button.size = Vector2(180, 52)
+        _language_button.add_theme_constant_override("h_separation", 10)
+        _style_main_language_button(_language_button)
+    else:
+        _language_button.position = Vector2(1096, 18)
+        _language_button.custom_minimum_size = Vector2(146, 48)
+        _language_button.size = Vector2(146, 48)
+        _style_button(_language_button)
     var popup := _language_button.get_popup()
     var languages := _localization.get_supported_languages()
     for i in range(languages.size()):
         var code := languages[i]
         popup.add_icon_item(load(_localization.get_flag_path(code)), _localization.get_native_name(code), i)
+    if menu:
+        var popup_style := StyleBoxFlat.new()
+        popup_style.bg_color = Color(0.105, 0.075, 0.052, 0.96)
+        popup_style.border_color = Color("#f1d8a9")
+        popup_style.set_border_width_all(2)
+        popup_style.set_corner_radius_all(10)
+        popup_style.content_margin_left = 8
+        popup_style.content_margin_right = 8
+        popup_style.content_margin_top = 8
+        popup_style.content_margin_bottom = 8
+        popup.add_theme_stylebox_override("panel", popup_style)
+        popup.add_theme_color_override("font_color", Color("#fff3d8"))
+        popup.add_theme_color_override("font_hover_color", Color("#372519"))
+        popup.add_theme_color_override("font_pressed_color", Color("#372519"))
+        popup.add_theme_color_override("font_focus_color", Color("#fff3d8"))
+        popup.add_theme_font_size_override("font_size", 17)
     popup.id_pressed.connect(_on_language_option_selected)
     _screen_root.add_child(_language_button)
 
@@ -109,52 +139,108 @@ func _show_main_menu() -> void:
     _active_page = "main"
     _new_page(true)
     var panel := PanelContainer.new()
-    panel.position = Vector2(38, 34)
-    panel.size = Vector2(448, 650)
+    panel.name = "MainMenuCard"
+    panel.position = Vector2(40, 88)
+    panel.custom_minimum_size = Vector2(448, 540)
+    panel.size = Vector2(448, 540)
     var panel_style := StyleBoxFlat.new()
-    panel_style.bg_color = Color(0.045, 0.075, 0.10, 0.91)
-    panel_style.border_color = Color(0.94, 0.72, 0.37, 0.90)
-    panel_style.set_border_width_all(2)
-    panel_style.set_corner_radius_all(20)
-    panel_style.content_margin_left = 25
-    panel_style.content_margin_right = 25
-    panel_style.content_margin_top = 18
-    panel_style.content_margin_bottom = 18
+    panel_style.bg_color = Color(0.075, 0.055, 0.038, 0.48)
+    panel_style.border_color = Color(0.96, 0.82, 0.58, 0.68)
+    panel_style.set_border_width_all(1)
+    panel_style.set_corner_radius_all(18)
+    panel_style.content_margin_left = 20
+    panel_style.content_margin_right = 20
+    panel_style.content_margin_top = 16
+    panel_style.content_margin_bottom = 16
+    panel_style.shadow_color = Color(0.08, 0.04, 0.02, 0.26)
+    panel_style.shadow_size = 14
+    panel_style.shadow_offset = Vector2(0, 5)
     panel.add_theme_stylebox_override("panel", panel_style)
     _screen_root.add_child(panel)
 
     var column := VBoxContainer.new()
     column.alignment = BoxContainer.ALIGNMENT_CENTER
-    column.add_theme_constant_override("separation", 12)
+    column.add_theme_constant_override("separation", 9)
     panel.add_child(column)
-    var kicker := _label(_text("menu.kicker"), 13, Color("#f4bd4f"))
-    kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    column.add_child(kicker)
-    var title_top := _label("Mini", 58, Color("#fff4db"))
-    title_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title_top.add_theme_color_override("font_outline_color", Color("#17242b"))
-    title_top.add_theme_constant_override("outline_size", 5)
-    column.add_child(title_top)
-    var title_bottom := _label("ZÁVOĎÁK", 50, Color("#ff8b38"))
-    title_bottom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title_bottom.add_theme_color_override("font_outline_color", Color("#402319"))
-    title_bottom.add_theme_constant_override("outline_size", 4)
-    column.add_child(title_bottom)
-    var subtitle := _label(_text("menu.subtitle"), 16, Color("#e9dfcc"))
+    var logo := TextureRect.new()
+    logo.name = "MainLogo"
+    logo.texture = load("res://assets/ui/menu_logo.png")
+    logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    logo.custom_minimum_size = Vector2(398, 78)
+    logo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    column.add_child(logo)
+    var subtitle := _label(_text("menu.kicker"), 13, Color("#fff0cf"))
+    subtitle.name = "MenuSubtitle"
     subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.add_theme_color_override("font_outline_color", Color("#342114"))
+    subtitle.add_theme_constant_override("outline_size", 2)
     column.add_child(subtitle)
-    _add_gap(column, 10)
-    _add_menu_button(column, _text("menu.singleplayer") + "  ›", _show_singleplayer, true)
-    _add_menu_button(column, _text("menu.multiplayer") + "  ›", _show_multiplayer)
-    _add_menu_button(column, _text("menu.lobby") + "  ›", _show_lobby)
-    _add_menu_button(column, _text("menu.settings") + "  ›", _show_settings)
-    _add_gap(column, 2)
-    var quit_button := _add_menu_button(column, _text("menu.quit"), func(): get_tree().quit())
-    quit_button.custom_minimum_size.y = 42
-    quit_button.add_theme_font_size_override("font_size", 15)
-    var footer := _label(_text("menu.footer"), 12, Color("#c7c9c4"))
-    footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    column.add_child(footer)
+    _add_gap(column, 3)
+    var singleplayer_button := _add_main_menu_action(column, "menu.singleplayer", _show_singleplayer, true)
+    _add_main_menu_action(column, "menu.multiplayer", _show_multiplayer)
+    _add_main_menu_action(column, "menu.lobby", _show_lobby)
+    _add_main_menu_action(column, "menu.settings", _show_settings)
+    _add_gap(column, 1)
+
+    var quit_button := Button.new()
+    quit_button.name = "MainMenuQuit"
+    quit_button.text = _text("menu.quit")
+    quit_button.custom_minimum_size = Vector2(0, 36)
+    quit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    quit_button.focus_mode = Control.FOCUS_ALL
+    quit_button.add_theme_font_size_override("font_size", 14)
+    quit_button.add_theme_color_override("font_color", Color("#ead9bd"))
+    quit_button.add_theme_color_override("font_hover_color", Color("#fff3d8"))
+    var quit_normal := StyleBoxFlat.new()
+    quit_normal.bg_color = Color(0.08, 0.06, 0.045, 0.32)
+    quit_normal.border_color = Color(0.95, 0.83, 0.62, 0.28)
+    quit_normal.set_border_width_all(1)
+    quit_normal.set_corner_radius_all(9)
+    quit_normal.content_margin_left = 12
+    quit_normal.content_margin_right = 12
+    quit_normal.content_margin_top = 5
+    quit_normal.content_margin_bottom = 5
+    quit_button.add_theme_stylebox_override("normal", quit_normal)
+    var quit_hover := quit_normal.duplicate()
+    quit_hover.bg_color = Color(0.25, 0.16, 0.095, 0.70)
+    quit_hover.border_color = Color(0.96, 0.82, 0.58, 0.76)
+    quit_button.add_theme_stylebox_override("hover", quit_hover)
+    var quit_pressed := quit_normal.duplicate()
+    quit_pressed.bg_color = Color(0.09, 0.055, 0.035, 0.85)
+    quit_button.add_theme_stylebox_override("pressed", quit_pressed)
+    var quit_focus := quit_normal.duplicate()
+    quit_focus.border_color = Color("#fff2d6")
+    quit_focus.set_border_width_all(3)
+    quit_button.add_theme_stylebox_override("focus", quit_focus)
+    quit_button.pressed.connect(func(): get_tree().quit())
+    column.add_child(quit_button)
+
+    var version := _label("v1.0.0", 11, Color("#f3e5c9"))
+    version.name = "MenuVersion"
+    version.anchor_left = 0.0
+    version.anchor_right = 0.0
+    version.anchor_top = 1.0
+    version.anchor_bottom = 1.0
+    version.offset_left = 24
+    version.offset_top = -38
+    version.offset_right = 110
+    version.offset_bottom = -18
+    _screen_root.add_child(version)
+    var footer := _label(_text("menu.footer"), 11, Color("#f3e5c9"))
+    footer.name = "MenuControls"
+    footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    footer.anchor_left = 1.0
+    footer.anchor_right = 1.0
+    footer.anchor_top = 1.0
+    footer.anchor_bottom = 1.0
+    footer.offset_left = -530
+    footer.offset_top = -40
+    footer.offset_right = -24
+    footer.offset_bottom = -18
+    _screen_root.add_child(footer)
+    singleplayer_button.grab_focus()
+
 
 func _show_singleplayer() -> void:
     _active_page = "singleplayer"
@@ -425,16 +511,18 @@ func _new_page(menu: bool = false) -> void:
     _screen_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(_screen_root)
     var background := TextureRect.new()
-    background.texture = load("res://assets/backgrounds/menu_table.png")
+    background.name = "MenuBackground"
+    background.texture = load("res://assets/backgrounds/menu_table.png" if menu else "res://assets/backgrounds/menu_table_shared.png")
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     background.stretch_mode = TextureRect.STRETCH_SCALE
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     _screen_root.add_child(background)
-    var tint := ColorRect.new()
-    tint.color = Color(0.035, 0.045, 0.055, 0.18 if menu else 0.55)
-    tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    _screen_root.add_child(tint)
-    _add_language_selector()
+    if not menu:
+        var tint := ColorRect.new()
+        tint.color = Color(0.035, 0.045, 0.055, 0.55)
+        tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        _screen_root.add_child(tint)
+    _add_language_selector(menu)
 
 func _clear_page() -> void:
     _pending_binding = ""
@@ -504,6 +592,88 @@ func _style_button(button: Button, primary: bool = false) -> void:
     var pressed := normal.duplicate()
     pressed.bg_color = Color("#d79e31" if primary else "#21323a")
     button.add_theme_stylebox_override("pressed", pressed)
+
+func _add_main_menu_action(parent: VBoxContainer, key: String, callback: Callable, primary: bool = false) -> Button:
+    var button := Button.new()
+    button.name = key.replace(".", "_")
+    button.text = _text(key)
+    button.icon = load(MENU_ICON_PATHS[key])
+    button.set_meta("menu_key", key)
+    button.add_to_group("main_menu_action")
+    button.custom_minimum_size = Vector2(0, 57)
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+    button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+    button.focus_mode = Control.FOCUS_ALL
+    button.add_theme_constant_override("h_separation", 14)
+    button.add_theme_font_size_override("font_size", 19)
+    button.pressed.connect(callback)
+    _style_main_menu_action(button, primary)
+    parent.add_child(button)
+    return button
+
+func _style_main_menu_action(button: Button, primary: bool = false) -> void:
+    button.add_theme_color_override("font_color", Color("#fff4dd"))
+    button.add_theme_color_override("font_hover_color", Color("#fff9ec"))
+    button.add_theme_color_override("font_pressed_color", Color("#f3e1bf"))
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.36, 0.19, 0.105, 0.94) if primary else Color(0.13, 0.09, 0.06, 0.82)
+    normal.border_color = Color(0.97, 0.82, 0.55, 0.84) if primary else Color(0.95, 0.84, 0.66, 0.48)
+    normal.set_border_width_all(1)
+    normal.set_corner_radius_all(11)
+    normal.content_margin_left = 16
+    normal.content_margin_right = 14
+    normal.content_margin_top = 8
+    normal.content_margin_bottom = 8
+    normal.shadow_color = Color(0.05, 0.025, 0.012, 0.30)
+    normal.shadow_size = 5
+    normal.shadow_offset = Vector2(0, 3)
+    button.add_theme_stylebox_override("normal", normal)
+    var hover := normal.duplicate()
+    hover.bg_color = Color(0.54, 0.30, 0.14, 0.98) if primary else Color(0.27, 0.18, 0.11, 0.96)
+    hover.border_color = Color("#fff0cb")
+    hover.shadow_color = Color(0.04, 0.02, 0.01, 0.42)
+    hover.shadow_size = 10
+    hover.shadow_offset = Vector2(0, 5)
+    button.add_theme_stylebox_override("hover", hover)
+    var pressed := normal.duplicate()
+    pressed.bg_color = Color(0.25, 0.12, 0.065, 0.98) if primary else Color(0.085, 0.055, 0.035, 0.98)
+    pressed.shadow_size = 1
+    pressed.shadow_offset = Vector2(0, 1)
+    button.add_theme_stylebox_override("pressed", pressed)
+    var focus := normal.duplicate()
+    focus.border_color = Color("#fff1d1")
+    focus.set_border_width_all(3)
+    focus.shadow_color = Color(0.05, 0.025, 0.01, 0.42)
+    focus.shadow_size = 10
+    button.add_theme_stylebox_override("focus", focus)
+
+func _style_main_language_button(button: MenuButton) -> void:
+    button.focus_mode = Control.FOCUS_ALL
+    button.add_theme_font_size_override("font_size", 16)
+    button.add_theme_color_override("font_color", Color("#fff1d3"))
+    button.add_theme_color_override("font_hover_color", Color("#fff9eb"))
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.13, 0.09, 0.06, 0.88)
+    normal.border_color = Color(0.97, 0.85, 0.65, 0.72)
+    normal.set_border_width_all(1)
+    normal.set_corner_radius_all(12)
+    normal.content_margin_left = 11
+    normal.content_margin_right = 13
+    normal.content_margin_top = 7
+    normal.content_margin_bottom = 7
+    button.add_theme_stylebox_override("normal", normal)
+    var hover := normal.duplicate()
+    hover.bg_color = Color(0.27, 0.18, 0.11, 0.98)
+    hover.border_color = Color("#fff0cb")
+    button.add_theme_stylebox_override("hover", hover)
+    var pressed := normal.duplicate()
+    pressed.bg_color = Color(0.075, 0.05, 0.032, 0.98)
+    button.add_theme_stylebox_override("pressed", pressed)
+    var focus := normal.duplicate()
+    focus.border_color = Color("#fff1d1")
+    focus.set_border_width_all(3)
+    button.add_theme_stylebox_override("focus", focus)
 
 func _label(text: String, size: int, color: Color) -> Label:
     var label := Label.new()
