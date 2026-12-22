@@ -31,11 +31,14 @@ Přesné screenshoty:
 - Všech 13 `tests/test_*.gd` — PASS.
 - Kompletní běh: **14/14 testů PASS**.
 - Screenshot capture script doběhl úspěšně; všech devět souborů má 1280×720.
-- Modelový commit hash bude zapsán v následném finálním zápisu, jakmile bude commit vytvořen.
+- Modelový commit: `fa0325258cfd976eff1fa48ba810160c74fb8a55` (pushnutý na `main`).
 
 ## Windows export a Release 1.0.0
 
-Znovusestavení `hraj.exe` a instalátoru, smoke test aplikace, aktualizace existujícího GitHub Release `v1.0.0` a ověření velikostí jsou **ještě neprovedené**. Dokud export nebude úspěšný, Release se nemění. Po ověření budou níže uvedeny výsledné velikosti a stav assetů.
+- `hraj.exe` byl znovu exportován přes Godot 4.7.2; velikost **127 726 640 B**. Smoke test: běžel 5 sekund a měl viditelné okno `Mini závoďák`; potom byl zavřen.
+- Inno Setup 6.7.3 úspěšně sestavil `build/MiniZavodak-setup.exe`, **45 612 734 B**.
+- Stávající GitHub Release `v1.0.0` (release ID `492655600`) byl aktualizován v místě, bez nové verze. `hraj.exe` a `MiniZavodak-setup.exe` byly přečteny zpět z release API se shodnými názvy a velikostmi; původní assets už v release nejsou.
+- Tento odstavec a hash zdrojového commitu jsou v navazujícím dokumentačním commitu; hlavní modelový commit zůstává uveden výše.
 
 ## Bezpečnost a rozsah
 
