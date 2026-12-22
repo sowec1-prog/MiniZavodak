@@ -56,6 +56,22 @@ def wood(seed=7, size=(W, H), palette=((113, 62, 37), (183, 119, 68), (224, 170,
     return image.convert("RGB")
 
 
+def composite_prop(base, filename, center, size, angle, scale):
+    path = ROOT / "assets" / "props" / filename
+    if not path.exists():
+        return
+    target = (int(size[0] * scale), int(size[1] * scale))
+    item = Image.open(path).convert("RGBA").resize(target, Image.Resampling.LANCZOS)
+    item = item.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
+    alpha = item.getchannel("A").filter(ImageFilter.GaussianBlur(max(2, int(8 * scale)))).point(lambda value: int(value * 0.50))
+    shadow = Image.new("RGBA", item.size, (22, 14, 8, 0))
+    shadow.putalpha(alpha)
+    x = int(center[0] * scale - item.width / 2)
+    y = int(center[1] * scale - item.height / 2)
+    base.alpha_composite(shadow, (x + int(7 * scale), y + int(10 * scale)))
+    base.alpha_composite(item, (x, y))
+
+
 def workshop():
     image = lit_noise((W, H), (112, 111, 101), 23, 12)
     d = ImageDraw.Draw(image, "RGBA")
@@ -139,6 +155,8 @@ def create_menu():
     d.ellipse((p(1052),p(426),p(1170),p(544)), fill=(87,48,31,255), outline=(223,193,142,255), width=p(5))
     d.ellipse((p(1070),p(442),p(1120),p(464)), fill=(205,145,78,130))
     d.arc((p(1174),p(437),p(1238),p(528)), 275, 85, fill=(242,235,220,255), width=p(15))
+    composite_prop(base, "plate.png", (1000, 145), (220, 220), -8, scale)
+    composite_prop(base, "mug.png", (1110, 485), (185, 185), 5, scale)
     # The game's own replaceable book art is used as prop artwork, not as UI copy.
     ads = ROOT / "assets" / "ads"
     for name, pos, angle in [("book_arila.png",(1040,68),-8),("book_odkaz.png",(1060,225),7)]:
@@ -156,6 +174,8 @@ def create_menu():
     for dx in [-9,-3,3,9]: d.line((p(335+dx),p(505),p(351+dx),p(521)), fill=(216,222,214,255), width=p(2))
     d.line((p(840),p(600),p(1010),p(686)), fill=(71,39,19,255), width=p(10))
     d.line((p(847),p(595),p(1003),p(674)), fill=(231,161,70,255), width=p(5))
+    composite_prop(base, "cutlery.png", (525, 565), (176, 176), -6, scale)
+    composite_prop(base, "coffee_bag.png", (920, 615), (150, 150), 11, scale)
     # Embed the actual top-down in-game vehicle sprites with soft cast shadows.
     for filename, center, angle in [("racecar.png",(648,342),-17),("sports_car.png",(852,387),9),("pickup.png",(622,536),-8)]:
         path = ROOT / "assets" / "vehicles" / filename
@@ -173,18 +193,48 @@ def create_menu():
     ImageOps.fit(base.convert("RGB"), (1280,720), method=Image.Resampling.LANCZOS).save(OUT / "menu_table.png", optimize=True)
 
 
-def create_flag():
-    image = Image.new("RGBA", (96,64), (0,0,0,0))
-    d = ImageDraw.Draw(image)
-    d.rounded_rectangle((1,1,94,62), radius=10, fill=(247,243,231,255), outline=(255,255,255,255), width=2)
-    d.rectangle((8,8,88,31), fill=(255,255,255,255))
-    d.rectangle((8,31,88,56), fill=(211,45,54,255))
-    d.polygon([(8,8),(42,32),(8,56)], fill=(37,77,145,255))
-    image.save(OUT / "flag_cz.png", optimize=True)
+def create_flags():
+    width, height = 192, 128
+    flag_box = (18, 18, 174, 110)
+    for code in ("cz", "sk", "en", "de", "uk"):
+        image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        d = ImageDraw.Draw(image)
+        x0, y0, x1, y1 = flag_box
+        fw, fh = x1 - x0, y1 - y0
+        d.rectangle(flag_box, fill=(255, 255, 255, 255))
+        if code in ("cz", "sk"):
+            d.rectangle((x0, y0 + fh // 2, x1, y1), fill=(204, 39, 54, 255))
+            if code == "cz":
+                d.polygon([(x0, y0), (x0 + fw * .46, y0 + fh * .5), (x0, y1)], fill=(37, 78, 145, 255))
+            else:
+                d.rectangle((x0, y0 + fh // 2, x1, y0 + fh * .67), fill=(42, 91, 156, 255))
+                d.polygon([(x0 + 34, y0 + 42), (x0 + 70, y0 + 42), (x0 + 82, y0 + 68), (x0 + 52, y0 + 82), (x0 + 35, y0 + 66)], fill=(199, 31, 51, 255))
+                d.polygon([(x0 + 41, y0 + 47), (x0 + 65, y0 + 47), (x0 + 73, y0 + 66), (x0 + 53, y0 + 75), (x0 + 42, y0 + 63)], fill=(255, 255, 255, 255))
+        elif code == "de":
+            d.rectangle((x0, y0, x1, y0 + fh // 3), fill=(25, 28, 31, 255))
+            d.rectangle((x0, y0 + fh // 3, x1, y0 + 2 * fh // 3), fill=(201, 39, 50, 255))
+            d.rectangle((x0, y0 + 2 * fh // 3, x1, y1), fill=(244, 194, 62, 255))
+        elif code == "uk":
+            d.rectangle(flag_box, fill=(35, 91, 164, 255))
+            d.rectangle((x0, y0 + fh // 2 - 9, x1, y0 + fh // 2 + 9), fill=(250, 207, 70, 255))
+        else:
+            d.rectangle(flag_box, fill=(31, 57, 134, 255))
+            d.polygon([(x0, y0), (x0 + 20, y0), (x1, y1 - 20), (x1, y1), (x1 - 20, y1)], fill=(255, 255, 255, 255))
+            d.polygon([(x1, y0), (x1, y0 + 20), (x0 + 20, y1), (x0, y1), (x0, y1 - 20)], fill=(255, 255, 255, 255))
+            d.polygon([(x0, y0), (x0 + 11, y0), (x1, y1 - 11), (x1, y1), (x1 - 11, y1)], fill=(205, 43, 58, 255))
+            d.polygon([(x1, y0), (x1, y0 + 11), (x0 + 11, y1), (x0, y1), (x0, y1 - 11)], fill=(205, 43, 58, 255))
+            d.rectangle((x0, y0 + fh // 2 - 15, x1, y0 + fh // 2 + 15), fill=(255, 255, 255, 255))
+            d.rectangle((x0 + fw // 2 - 15, y0, x0 + fw // 2 + 15, y1), fill=(255, 255, 255, 255))
+            d.rectangle((x0, y0 + fh // 2 - 7, x1, y0 + fh // 2 + 7), fill=(205, 43, 58, 255))
+            d.rectangle((x0 + fw // 2 - 7, y0, x0 + fw // 2 + 7, y1), fill=(205, 43, 58, 255))
+        mask = Image.new("L", (width, height), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(flag_box, radius=18, fill=255)
+        image.putalpha(mask)
+        image.resize((48, 32), Image.Resampling.LANCZOS).save(OUT / f"flag_{code}.png", optimize=True)
 
 
 for name, maker in [("kitchen",lambda:wood(7)),("workshop",workshop),("garden",garden),("bath",bath),("billiards",billiards)]:
     maker().convert("RGB").save(OUT / f"surface_{name}.png", optimize=True)
 create_menu()
-create_flag()
-print("Generated five 1600x1120 surface textures, a 1280x720 menu background, and a Czech flag icon.")
+create_flags()
+print("Generated five 1600x1120 surface textures, a 1280x720 menu background, and five language flag icons.")

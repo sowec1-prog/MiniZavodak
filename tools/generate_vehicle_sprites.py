@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from pathlib import Path
 from math import exp
-from PIL import Image, ImageDraw, ImageFilter
+import math
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets" / "vehicles"
 OUT.mkdir(parents=True, exist_ok=True)
+FONT_PATH = Path("C:/Windows/Fonts/arialbd.ttf")
 S = 4
 BASE_W, BASE_H = 192, 108
 W, H = BASE_W * S, BASE_H * S
@@ -21,12 +23,12 @@ SPECS = {
 }
 
 SHAPES = {
-    "wedge": [(181,54),(172,41),(156,33),(132,30),(103,32),(74,37),(48,43),(28,49),(21,54),(28,59),(48,65),(74,71),(103,76),(132,78),(156,75),(172,67)],
-    "pickup": [(178,54),(171,42),(158,37),(132,37),(119,41),(65,41),(38,43),(24,48),(20,54),(24,60),(38,65),(65,67),(119,67),(132,71),(158,71),(171,66)],
-    "sedan": [(180,54),(174,42),(162,35),(143,31),(115,31),(83,34),(56,39),(36,45),(26,50),(25,58),(36,63),(56,69),(83,74),(115,77),(143,77),(162,73),(174,66)],
-    "offroad": [(175,54),(169,40),(157,34),(132,32),(89,32),(55,37),(33,44),(23,49),(21,59),(33,65),(55,71),(89,76),(132,76),(157,74),(169,68)],
-    "sports": [(184,54),(176,45),(160,38),(137,34),(110,34),(79,37),(53,42),(34,48),(25,54),(34,60),(53,66),(79,71),(110,74),(137,74),(160,70),(176,63)],
-    "van": [(174,54),(170,41),(161,36),(143,34),(88,34),(53,37),(34,42),(24,48),(22,60),(34,66),(53,71),(88,74),(143,74),(161,72),(170,67)],
+    "wedge": [(181,54),(172,37),(156,29),(132,24),(103,26),(74,31),(48,37),(28,45),(21,54),(28,63),(48,71),(74,77),(103,82),(132,84),(156,79),(172,71)],
+    "pickup": [(178,54),(171,39),(158,32),(132,32),(119,38),(65,38),(38,40),(24,47),(20,54),(24,61),(38,68),(65,70),(119,70),(132,76),(158,76),(171,69)],
+    "sedan": [(180,54),(174,39),(162,31),(143,27),(115,27),(83,30),(56,35),(36,42),(26,49),(25,59),(36,66),(56,73),(83,78),(115,81),(143,81),(162,77),(174,69)],
+    "offroad": [(175,54),(169,37),(157,29),(132,26),(89,26),(55,32),(33,39),(23,46),(21,62),(33,69),(55,76),(89,82),(132,82),(157,79),(169,71)],
+    "sports": [(184,54),(176,41),(160,33),(137,29),(110,29),(79,33),(53,39),(34,46),(25,54),(34,62),(53,69),(79,75),(110,79),(137,79),(160,75),(176,67)],
+    "van": [(174,54),(170,38),(161,31),(143,29),(88,29),(53,33),(34,39),(24,46),(22,62),(34,69),(53,75),(88,79),(143,79),(161,76),(170,70)],
 }
 
 
@@ -58,6 +60,11 @@ def line(draw, points, fill, width=1):
     draw.line(scaled(points), fill=fill, width=max(1, int(width * S)), joint="curve")
 
 
+def label(draw, point, value, fill, size=6):
+    font = ImageFont.truetype(str(FONT_PATH), size * S) if FONT_PATH.exists() else ImageFont.load_default()
+    draw.text((point[0] * S, point[1] * S), value, fill=fill, font=font, anchor="mm", stroke_width=max(1, S // 2), stroke_fill="#20282d")
+
+
 def make_body_gradient(color):
     base = rgb(color)
     light = mix(base, (255, 255, 255), 0.55)
@@ -77,16 +84,19 @@ def make_body_gradient(color):
 
 def draw_wheel(layer, x, y, offroad=False):
     d = ImageDraw.Draw(layer)
-    width = 25 if offroad else 21
-    height = 16 if offroad else 13
-    rounded(d, (x - width / 2, y - height / 2, x + width / 2, y + height / 2), 5, "#12171b", "#080b0e", 1.5)
-    for k in range(3):
-        yy = y - 4 + k * 4
-        line(d, [(x - width / 2 + 3, yy), (x + width / 2 - 3, yy)], "#323a40", 0.7)
-    circle(d, (x - 5, y - 5, x + 5, y + 5), "#b5c1c6", "#465159", 1)
-    circle(d, (x - 2, y - 2, x + 2, y + 2), "#53616a")
-    for dx, dy in [(0,-3),(3,0),(0,3),(-3,0)]:
-        line(d, [(x, y), (x + dx, y + dy)], "#e4ecee", 0.6)
+    width = 30 if offroad else 27
+    height = 23 if offroad else 21
+    rounded(d, (x - width / 2, y - height / 2, x + width / 2, y + height / 2), 7, "#0c1114", "#05080a", 1.5)
+    for k in range(5):
+        xx = x - width * 0.34 + k * width * 0.17
+        line(d, [(xx, y - height * 0.35), (xx + 1.0, y + height * 0.35)], "#343d42", 0.9)
+    circle(d, (x - 8.5, y - 8.5, x + 8.5, y + 8.5), "#536068", "#d8e0de", 1.1)
+    circle(d, (x - 6.4, y - 6.4, x + 6.4, y + 6.4), "#aebcc0", "#52616a", 0.9)
+    for spoke in range(6):
+        angle = math.tau * spoke / 6
+        line(d, [(x, y), (x + math.cos(angle) * 5.2, y + math.sin(angle) * 5.2)], "#edf2ef", 1.0)
+    circle(d, (x - 2.2, y - 2.2, x + 2.2, y + 2.2), "#56646b", "#e9efec", 0.5)
+    line(d, [(x - 9, y - height * 0.30), (x + 5, y - height * 0.38)], (255,255,255,115), 0.9)
 
 
 def make_sprite(vehicle_id, color, kind, accent):
@@ -107,8 +117,8 @@ def make_sprite(vehicle_id, color, kind, accent):
     is_offroad = kind == "offroad"
     wheel_xs = (49, 151) if kind != "van" else (52, 147)
     for x in wheel_xs:
-        draw_wheel(layer, x, 34, is_offroad)
-        draw_wheel(layer, x, 74, is_offroad)
+        draw_wheel(layer, x, 32, is_offroad)
+        draw_wheel(layer, x, 76, is_offroad)
     d = ImageDraw.Draw(layer)
 
     body = make_body_gradient(color)
@@ -155,7 +165,7 @@ def make_sprite(vehicle_id, color, kind, accent):
         line(d, [(158,44),(171,48)], accent, 2.0)
         line(d, [(158,64),(171,60)], accent, 2.0)
         rounded(d, (35,51,53,57), 2, "#f0d34f", "#503e1e", 0.6)
-        d.text((40*S, 49*S), "7", fill="#1f2428", stroke_width=0)
+        label(d, (46, 54), "7", "#1f2428", 7)
     elif kind == "pickup":
         rounded(d, (34,45,68,63), 2, "#285373", "#182a36", 1)
         line(d, [(38,48),(64,48)], "#b9d1da", 1.1)
@@ -164,7 +174,7 @@ def make_sprite(vehicle_id, color, kind, accent):
             line(d, [(40,yy),(62,yy)], "#92a7a5", 0.6)
     elif kind == "sedan":
         rounded(d, (104,47,124,61), 3, "#fff3c8", "#8f762e", 0.8)
-        d.text((107*S, 47*S), "TAXI", fill="#564219", stroke_width=0)
+        label(d, (114, 54), "TAXI", "#564219", 4)
         line(d, [(44,54),(65,54)], "#f8e6a3", 1.0)
     elif kind == "offroad":
         circle(d, (32,44,55,67), "#20272b", "#090d0f", 1)
@@ -189,7 +199,7 @@ def make_sprite(vehicle_id, color, kind, accent):
     # Gloss highlight follows the upper shoulder; subtle reflected streak across the bonnet.
     line(d, [(41,46),(61,40),(83,36),(105,34)], (255,255,255,180), 0.9)
     line(d, [(151,39),(166,43),(173,48)], (255,255,255,145), 0.8)
-    out = layer.resize((384, 216), Image.Resampling.LANCZOS)
+    out = layer.resize((768, 432), Image.Resampling.LANCZOS)
     out.save(OUT / f"{vehicle_id}.png", optimize=True)
 
 
@@ -215,7 +225,7 @@ def make_boat():
     rounded(d,(25,50,34,58),3,"#e9f0e9","#39606d",0.8)
     line(d,[(38,39),(29,34),(20,32)],(221,246,252,160),1.2)
     line(d,[(38,69),(29,74),(20,76)],(221,246,252,160),1.2)
-    out=layer.resize((384,216),Image.Resampling.LANCZOS)
+    out=layer.resize((768,432),Image.Resampling.LANCZOS)
     out.save(OUT/"boat.png", optimize=True)
 
 

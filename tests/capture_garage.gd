@@ -12,15 +12,16 @@ func _capture() -> void:
     root.size = TARGET_SIZE
     var main = MainScene.instantiate()
     root.add_child(main)
+    main._settings.language = "cz"
     await process_frame
     main._show_main_menu()
     await process_frame
     await process_frame
-    _save_capture("main-menu.png")
+    await _save_capture("main-menu.png")
     main._show_singleplayer()
     await process_frame
     await process_frame
-    _save_capture("garage.png")
+    await _save_capture("garage.png")
 
     var map_setups := [
         {"name": "kitchen", "vehicle": "racecar"},
@@ -29,19 +30,15 @@ func _capture() -> void:
         {"name": "bath", "vehicle": "boat"},
         {"name": "billiards", "vehicle": "sports_car"},
     ]
-    for setup in map_setups:
-        main._start_race(3, 6, str(setup.vehicle))
-        await process_frame
-        await physics_frame
-        if str(setup.name) == "bath":
-            for frame_index in range(36):
-                await physics_frame
+    for index in range(map_setups.size()):
+        var setup: Dictionary = map_setups[index]
+        main._start_race(3, 6, str(setup.vehicle), [], 735910 + index)
+        main._current_race.set_physics_process(false)
+        await create_timer(0.9).timeout
         var race = main._current_race
-        assert(race.cameras_by_player.values()[0].zoom.x >= 1.3, "map screenshot should use the close-follow camera")
-        race.set_physics_process(false)
-        await process_frame
-        await process_frame
-        _save_capture("map-%s.png" % str(setup.name))
+        var camera: Camera2D = race.cameras_by_player.values()[0]
+        assert(camera.zoom.x >= 1.3, "map screenshot should use the close-follow camera")
+        await _save_capture("map-%s.png" % str(setup.name))
         race.queue_free()
         main._current_race = null
         await process_frame
@@ -52,6 +49,7 @@ func _capture() -> void:
     quit(0)
 
 func _save_capture(filename: String) -> void:
+    await RenderingServer.frame_post_draw
     var path := SHOTS_DIR + "/" + filename
     var image := root.get_texture().get_image()
     assert(image.get_width() == TARGET_SIZE.x and image.get_height() == TARGET_SIZE.y, "screenshot must be 1280x720: %s" % filename)

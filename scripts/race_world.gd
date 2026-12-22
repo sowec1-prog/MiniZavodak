@@ -8,6 +8,7 @@ const RaceRules = preload("res://scripts/race_rules.gd")
 const RaceProgressScript = preload("res://scripts/race_progress.gd")
 const RaceCarScript = preload("res://scripts/race_car.gd")
 const VehicleCatalog = preload("res://scripts/vehicle_catalog.gd")
+const GameLocalizationScript = preload("res://scripts/game_localization.gd")
 
 const COURSE_HALF_WIDTH := 94.0
 const CHECKPOINT_RADIUS := 66.0
@@ -17,6 +18,8 @@ var field_size: int = 6
 var seed_value: int = 0
 var map_id: String = "kitchen"
 var player_vehicle_id: String = "racecar"
+var language: String = "cz"
+var _localization = GameLocalizationScript.new()
 var map_votes: Array = []
 var track: PackedVector2Array = PackedVector2Array()
 var _render_track: PackedVector2Array = PackedVector2Array()
@@ -27,6 +30,7 @@ var surface_hazards: Array = []
 var pockets: Array = []
 var _ad_textures: Dictionary = {}
 var _surface_textures: Dictionary = {}
+var _prop_textures: Dictionary = {}
 var cars: Array = []
 var progress: Array = []
 var cameras_by_player: Dictionary = {}
@@ -43,12 +47,15 @@ var _trail_timers: Array = []
 var _collision_cooldowns: Array = []
 var _active_shortcut_targets: Array = []
 
-func configure(p_lap_goal: int, p_seed: int, p_field_size: int = 6, p_player_vehicle_id: String = "racecar", p_map_votes: Array = []) -> void:
+func configure(p_lap_goal: int, p_seed: int, p_field_size: int = 6, p_player_vehicle_id: String = "racecar", p_map_votes: Array = [], p_language: String = "cz") -> void:
     lap_goal = p_lap_goal
     seed_value = p_seed
     field_size = clampi(p_field_size, 6, 10)
     player_vehicle_id = p_player_vehicle_id
     map_votes = p_map_votes.duplicate()
+    language = p_language.to_lower()
+    if not _localization.get_supported_languages().has(language):
+        language = "cz"
 
 func _ready() -> void:
     if seed_value == 0:
@@ -66,6 +73,7 @@ func _ready() -> void:
     surface_hazards = layout.surface_hazards
     pockets = layout.pockets
     _load_surface_textures()
+    _load_prop_textures()
     _load_ad_textures()
     _build_render_track()
     _spawn_field()
@@ -124,7 +132,7 @@ func _spawn_field() -> void:
     for i in range(field_size):
         var row := floori(float(i) / 3.0)
         var lane := (i % 3) - 1
-        var start := track[0] - tangent * (92.0 + row * 46.0) + normal * lane * 34.0
+        var start := track[0] - tangent * (55.0 + row * 118.0) + normal * lane * 70.0
         var car = RaceCarScript.new()
         var vehicle_id := player_vehicle_id if i == 0 else _npc_vehicle_id(i)
         var spec: Dictionary = VehicleCatalog.get_spec(vehicle_id)
@@ -203,6 +211,14 @@ func _load_surface_textures() -> void:
     _surface_textures = {}
     for surface in ["kitchen", "workshop", "garden", "bath", "billiards"]:
         _surface_textures[surface] = load("res://assets/backgrounds/surface_%s.png" % surface) as Texture2D
+
+func _load_prop_textures() -> void:
+    _prop_textures = {}
+    for kind in ["mug", "coffee_cup", "plate", "cutlery", "duck", "foam", "shampoo", "soap", "sponge_bridge", "sponge", "towel", "napkin", "wrench", "hammer", "screwdriver", "bolt", "nut", "screw", "flower_pot", "watering_can", "hose", "stone", "grass", "flower", "leaf", "cue", "triangle_rack", "chalk", "coffee_bag", "milk_spill", "oil_spill", "perimeter_board", "crumbs", "ladybug"]:
+        _prop_textures[kind] = load("res://assets/props/%s.png" % kind) as Texture2D
+    for number in range(1, 16):
+        var key := "pool_ball_%02d" % number
+        _prop_textures[key] = load("res://assets/props/%s.png" % key) as Texture2D
 
 func _is_offroad(point: Vector2) -> bool:
     var nearest := _distance_to_closed_route(point, track)
@@ -358,7 +374,7 @@ func _build_hud() -> void:
     row.add_child(_time_label)
 
     var pause_button := Button.new()
-    pause_button.text = "Ⅱ  Pauza"
+    pause_button.text = _localization.get_text("race.pause_button", language)
     pause_button.position = Vector2(1100, 22)
     pause_button.custom_minimum_size = Vector2(150, 48)
     pause_button.pressed.connect(_toggle_pause)
@@ -381,11 +397,11 @@ func _build_hud() -> void:
     _pause_title.add_theme_font_size_override("font_size", 30)
     column.add_child(_pause_title)
     var resume_button := Button.new()
-    resume_button.text = "Pokračovat"
+    resume_button.text = _localization.get_text("race.resume", language)
     resume_button.pressed.connect(_toggle_pause)
     column.add_child(resume_button)
     var menu_button := Button.new()
-    menu_button.text = "Zpět do menu"
+    menu_button.text = _localization.get_text("race.return_menu", language)
     menu_button.pressed.connect(func(): menu_requested.emit())
     column.add_child(menu_button)
     _update_hud()
@@ -408,12 +424,12 @@ func _toggle_pause() -> void:
         return
     _paused = not _paused
     _pause_center.visible = _paused
-    _pause_title.text = "PAUZA"
+    _pause_title.text = _localization.get_text("race.pause_title", language)
 
 func _finish_race() -> void:
     _race_finished = true
     _pause_center.visible = true
-    _pause_title.text = "CÍL! Dokončil jsi " + str(lap_goal) + " kol."
+    _pause_title.text = _localization.get_text("race.finish_message", language) % lap_goal
     engine_speed_changed.emit(0.0)
 
 func _update_hud() -> void:
@@ -422,11 +438,11 @@ func _update_hud() -> void:
     var player_state = progress[0]
     var displayed_lap: int = mini(player_state.laps_completed + 1, lap_goal)
     var place := _player_place()
-    var lap_text := "CÍL" if player_state.finished else "KOLO %d / %d" % [displayed_lap, lap_goal]
-    _lap_label.text = "%s   •   #%d / %d" % [lap_text, place, field_size]
+    var lap_text := _localization.get_text("race.finish_short", language) if player_state.finished else _localization.get_text("race.lap", language) % [displayed_lap, lap_goal]
+    _lap_label.text = _localization.get_text("race.position", language) % [lap_text, place, field_size]
     var minutes := int(_race_time / 60.0)
     var seconds := int(_race_time) % 60
-    _time_label.text = "%02d:%02d   •   OKRUH %04d" % [minutes, seconds, seed_value % 10000]
+    _time_label.text = "%02d:%02d   •   " % [minutes, seconds] + (_localization.get_text("race.seed", language) % (seed_value % 10000))
 
 func _player_place() -> int:
     var player_score := _race_score(progress[0])
@@ -457,7 +473,8 @@ func _draw() -> void:
     _draw_shortcuts()
     _draw_trail_marks()
     var title_color := Color("#dff6fb") if map_id == "bath" else Color("#3d2920")
-    draw_string(ThemeDB.fallback_font, Vector2(175, 195), VehicleCatalog.map_name(map_id).to_upper() + "  /  OKRUH " + str(seed_value % 10000), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, title_color)
+    var title := _localization.get_text("map." + map_id, language).to_upper()
+    draw_string(ThemeDB.fallback_font, Vector2(175, 195), title + "  /  " + (_localization.get_text("race.seed", language) % (seed_value % 10000)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, title_color)
 
 func _draw_route_guides() -> void:
     if track.size() < 3 or _render_track.size() < 3:
@@ -546,22 +563,52 @@ func _draw_shortcuts() -> void:
         if dead_end:
             draw_line(end + Vector2(-10.0, -10.0), end + Vector2(10.0, 10.0), Color("#d8584e"), 4.0, true)
             draw_line(end + Vector2(-10.0, 10.0), end + Vector2(10.0, -10.0), Color("#d8584e"), 4.0, true)
-            draw_string(ThemeDB.fallback_font, end + Vector2(-23.0, -18.0), "SLEPÁ", HORIZONTAL_ALIGNMENT_CENTER, 50.0, 10, Color("#ffe8d6"))
+            draw_string(ThemeDB.fallback_font, end + Vector2(-23.0, -18.0), _localization.get_text("shortcut.deadend", language), HORIZONTAL_ALIGNMENT_CENTER, 70.0, 10, Color("#ffe8d6"))
         else:
             var tangent := (points[points.size() - 1] - points[points.size() - 2]).normalized()
             _draw_surface_arrow(end, tangent, color)
-            draw_string(ThemeDB.fallback_font, points[1] + Vector2(0.0, -15.0), "ZKRATKA", HORIZONTAL_ALIGNMENT_CENTER, 70.0, 10, Color("#eafff8"))
+            draw_string(ThemeDB.fallback_font, points[1] + Vector2(0.0, -15.0), _localization.get_text("shortcut.label", language), HORIZONTAL_ALIGNMENT_CENTER, 90.0, 10, Color("#eafff8"))
 
 func _draw_generated_props() -> void:
     for prop in props:
         draw_set_transform(prop.position, float(prop.get("rotation", 0.0)), Vector2.ONE * float(prop.get("scale", 1.0)))
-        draw_circle(Vector2(3.0, 5.0), maxf(8.0, float(prop.get("radius", 16.0)) * 0.78), Color(0.03, 0.04, 0.05, 0.20))
+        var sprite_key := _prop_sprite_key(prop)
+        if not _prop_textures.has(sprite_key):
+            draw_circle(Vector2(3.0, 5.0), maxf(8.0, float(prop.get("radius", 16.0)) * 0.78), Color(0.03, 0.04, 0.05, 0.20))
         _draw_generated_prop(prop)
         draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _prop_sprite_key(prop: Dictionary) -> String:
+    var kind := str(prop.get("kind", ""))
+    if kind == "pool_ball":
+        return "pool_ball_%02d" % clampi(int(prop.get("number", 1)), 1, 15)
+    return kind
+
+func _prop_draw_size(kind: String, radius: float) -> Vector2:
+    match kind:
+        "cutlery", "wrench", "hammer", "screwdriver", "cue", "hose", "perimeter_board", "sponge_bridge":
+            return Vector2(radius * 3.2, radius * 2.25)
+        "triangle_rack":
+            return Vector2(radius * 3.0, radius * 2.7)
+        "milk_spill", "oil_spill":
+            return Vector2(radius * 2.8, radius * 2.1)
+        "foam":
+            return Vector2(radius * 2.8, radius * 2.45)
+        "ladybug":
+            return Vector2(radius * 3.2, radius * 2.8)
+        "watering_can", "flower_pot":
+            return Vector2(radius * 2.6, radius * 2.6)
+        _:
+            return Vector2.ONE * radius * 2.55
 
 func _draw_generated_prop(prop: Dictionary) -> void:
     var kind := str(prop.get("kind", ""))
     var radius := float(prop.get("radius", 16.0))
+    var prop_texture: Texture2D = _prop_textures.get(_prop_sprite_key(prop)) as Texture2D
+    if prop_texture != null:
+        var sprite_size := _prop_draw_size(kind, radius)
+        draw_texture_rect(prop_texture, Rect2(-sprite_size * 0.5, sprite_size), true)
+        return
     var texture: Texture2D = _ad_textures.get(str(prop.get("asset_slot", "")))
     match kind:
         "book", "billboard", "coffee_billboard":
@@ -652,6 +699,8 @@ func _draw_generated_prop(prop: Dictionary) -> void:
         "crumbs", "crumb_cluster":
             for bit in range(7):
                 draw_circle(Vector2(cos(float(bit) * 0.9), sin(float(bit) * 1.7)) * radius * 0.55, 3.5, Color("#8b5a35"))
+        "ladybug":
+            _draw_ladybug(radius)
         _:
             draw_circle(Vector2.ZERO, radius, Color("#d5d9d4"))
 
@@ -794,21 +843,24 @@ func _draw_garden_background() -> void:
         var y := float((i * 113 + 59) % int(WORLD_SIZE.y))
         var shade := Color(0.74, 0.87, 0.56, 0.15) if i % 2 == 0 else Color(0.17, 0.37, 0.20, 0.15)
         draw_line(Vector2(x, y), Vector2(x + 13.0, y - 5.0), shade, 2.0, true)
-    draw_rect(Rect2(620, 480, 770, 420), Color("#918878"), true)
-    for x in range(640, 1380, 72):
-        draw_line(Vector2(x, 485), Vector2(x, 895), Color(0.25, 0.24, 0.19, 0.22), 2.0)
-    for y in range(500, 900, 72):
-        draw_line(Vector2(625, y), Vector2(1385, y), Color(0.25, 0.24, 0.19, 0.22), 2.0)
-    draw_circle(Vector2(970, 670), 75.0, Color("#a4b77a"))
-    draw_circle(Vector2(970, 670), 54.0, Color("#678b57"))
-    for i in range(22):
-        var x := 210.0 + float((i * 149) % 1580)
-        var y := 175.0 + float((i * 227) % 1030)
-        var flower := Color("#fff1c6") if i % 3 == 0 else Color("#f0a3ae")
-        draw_circle(Vector2(x, y), 5.0, flower)
-        draw_circle(Vector2(x + 7, y + 3), 4.0, flower)
-        draw_circle(Vector2(x + 2, y + 9), 4.0, flower)
-        draw_circle(Vector2(x + 3, y + 4), 2.3, Color("#e8c64e"))
+    _draw_ellipse(Vector2(1000, 675), Vector2(360, 232), Color("#79573b"))
+    _draw_ellipse(Vector2(1000, 668), Vector2(342, 216), Color("#425e39"))
+    draw_arc(Vector2(1000, 668), 338.0, 0.0, TAU, 96, Color("#b68b5c"), 13.0, true)
+    for row in range(4):
+        for column in range(11):
+            var x := 715.0 + float(column) * 57.0 + float(row % 2) * 24.0
+            var y := 540.0 + float(row) * 88.0
+            if Vector2(x - 1000.0, y - 668.0).length() > 310.0:
+                continue
+            var leaf_color := Color("#72a85a") if (row + column) % 2 == 0 else Color("#4d884b")
+            draw_line(Vector2(x, y + 22.0), Vector2(x - 9.0, y - 12.0), Color("#315c38"), 3.0, true)
+            _draw_ellipse_leaf(Vector2(x - 9.0, y + 3.0), leaf_color)
+            _draw_ellipse_leaf(Vector2(x + 9.0, y - 7.0), leaf_color.lightened(0.10))
+            if (row * 11 + column) % 3 == 0:
+                var bloom := Color("#fff1c6") if column % 2 == 0 else Color("#f0a3ae")
+                draw_circle(Vector2(x, y - 15.0), 5.0, bloom)
+                draw_circle(Vector2(x + 5.0, y - 12.0), 4.0, bloom.lightened(0.12))
+                draw_circle(Vector2(x + 1.0, y - 11.0), 2.0, Color("#e8c64e"))
     _draw_flower_pot(Vector2(400, 390), Color("#bf6849"), Color("#ffd66f"))
     _draw_flower_pot(Vector2(1550, 410), Color("#d28a54"), Color("#f5a8bf"))
     _draw_flower_pot(Vector2(430, 1080), Color("#c5714e"), Color("#eee7c2"))
@@ -858,7 +910,8 @@ func _draw_bath_background() -> void:
         var bubble := Vector2(650.0 + float((i * 131) % 810), 250.0 + float((i * 173) % 850))
         draw_circle(bubble, 4.0 + float(i % 4) * 1.5, Color(0.88, 0.98, 1.0, 0.30))
         draw_arc(bubble, 6.0 + float(i % 4), 3.5, 5.7, 12, Color(0.98, 1.0, 1.0, 0.70), 1.0, true)
-    _draw_bath_duck(Vector2(1010, 700))
+    _draw_bath_duck(Vector2(760, 465))
+    _draw_bath_duck(Vector2(875, 520))
     # A striped soap bar and a pump bottle on the dry ledge.
     draw_rect(Rect2(1470, 1020, 116, 52), Color("#e9b5b2"), true)
     draw_rect(Rect2(1477, 1026, 102, 39), Color("#f4d0c8"), true)
@@ -897,6 +950,23 @@ func _draw_bath_duck(center: Vector2) -> void:
     draw_colored_polygon(PackedVector2Array([center + Vector2(-9, -4), center + Vector2(10, -13), center + Vector2(17, 0), center + Vector2(7, 12), center + Vector2(-5, 9)]), Color("#ffe77b"))
     draw_arc(center + Vector2(-5.0, 2.0), 33.0, PI * 0.95, PI * 1.72, 18, Color("#d0a833"), 2.0, true)
     draw_line(center + Vector2(-21.0, -18.0), center + Vector2(11.0, -22.0), Color("#fff2a1"), 3.0, true)
+
+func _draw_ladybug(radius: float) -> void:
+    var body_radius := radius * 0.82
+    var body := Color("#d9323d")
+    draw_line(Vector2(-5.0, -4.0), Vector2(-10.0, -9.0), Color("#17191b"), 1.2, true)
+    draw_line(Vector2(1.0, -5.0), Vector2(3.0, -10.0), Color("#17191b"), 1.2, true)
+    draw_line(Vector2(-5.0, 4.0), Vector2(-10.0, 9.0), Color("#17191b"), 1.2, true)
+    draw_line(Vector2(1.0, 5.0), Vector2(3.0, 10.0), Color("#17191b"), 1.2, true)
+    _draw_ellipse(Vector2.ZERO, Vector2(body_radius, body_radius * 0.72), body)
+    draw_arc(Vector2.ZERO, body_radius, PI * 0.9, PI * 1.9, 20, Color("#7f1f28"), 1.6, true)
+    draw_line(Vector2.ZERO, Vector2.ZERO + Vector2(0.0, body_radius * 0.7), Color("#2a181a"), 1.5, true)
+    for spot in [Vector2(-4.0, -2.0), Vector2(4.0, -2.0), Vector2(-4.0, 3.0), Vector2(4.0, 3.0)]:
+        draw_circle(spot, maxf(1.2, radius * 0.11), Color("#25191a"))
+    draw_circle(Vector2(body_radius * 0.78, 0.0), radius * 0.32, Color("#1a1b1b"))
+    draw_circle(Vector2(body_radius * 0.91, -1.0), radius * 0.09, Color("#fff5df"))
+    draw_circle(Vector2(body_radius * 0.91, 1.0), radius * 0.09, Color("#fff5df"))
+    draw_arc(Vector2(-2.0, -2.0), body_radius * 0.82, PI * 1.1, PI * 1.58, 14, Color(1.0, 0.76, 0.72, 0.85), 1.2, true)
 
 func _draw_kitchen_props() -> void:
     # Original tabletop dressing drawn from simple shapes.

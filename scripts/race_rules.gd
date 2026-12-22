@@ -81,7 +81,9 @@ static func _generate_route(map_id: String, rng: RandomNumberGenerator) -> Packe
     var result := PackedVector2Array()
     for i in range(template.size()):
         var point: Vector2 = template[i]
-        if i > 0:
+        if i == 0:
+            point.x += 220.0
+        else:
             point += Vector2(rng.randf_range(-28.0, 28.0), rng.randf_range(-24.0, 24.0))
         if map_id == "bath":
             point = Vector2(1000.0, 700.0) + (point - Vector2(1000.0, 700.0)) * 0.88
@@ -120,22 +122,28 @@ static func _generate_shortcuts(route: PackedVector2Array, rng: RandomNumberGene
 static func _generate_environment_props(map_id: String, route: PackedVector2Array, rng: RandomNumberGenerator) -> Array:
     var core_kinds: Array[String] = []
     var decorative_kinds: Array[String] = []
+    var track_detail_kinds: Array[String] = []
     match map_id:
         "bath":
             core_kinds = ["whirlpool", "soap", "duck", "shampoo", "sponge_bridge", "foam", "soap", "shampoo", "duck", "foam"]
             decorative_kinds = ["foam", "soap", "shampoo", "towel", "sponge", "duck"]
+            track_detail_kinds = ["foam", "towel", "sponge"]
         "workshop":
             core_kinds = ["wrench", "bolt", "nut", "screw", "oil_spill", "wrench", "bolt", "nut", "screw", "perimeter_board"]
             decorative_kinds = ["bolt", "nut", "screw", "hammer", "wrench", "oil_spill", "perimeter_board"]
+            track_detail_kinds = ["hammer", "screwdriver", "perimeter_board", "bolt"]
         "garden":
             core_kinds = ["flower_pot", "watering_can", "hose", "stone", "grass", "flower", "flower_pot", "stone", "grass", "flower"]
             decorative_kinds = ["flower_pot", "watering_can", "hose", "stone", "grass", "flower", "leaf"]
+            track_detail_kinds = ["flower", "grass", "leaf"]
         "billiards":
             core_kinds = ["pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball"]
             decorative_kinds = ["pool_ball", "chalk", "cue", "triangle_rack"]
+            track_detail_kinds = ["chalk", "cue", "triangle_rack"]
         _:
             core_kinds = ["mug", "plate", "cutlery", "crumbs", "milk_spill", "book", "billboard", "mug", "plate", "book", "coffee_cup", "coffee_bag", "coffee_billboard"]
             decorative_kinds = ["plate", "mug", "cutlery", "crumbs", "book", "billboard", "napkin", "coffee_cup", "coffee_bag", "coffee_billboard"]
+            track_detail_kinds = ["crumbs", "napkin", "coffee_billboard"]
 
     var props: Array = []
     for i in range(core_kinds.size()):
@@ -162,7 +170,10 @@ static func _generate_environment_props(map_id: String, route: PackedVector2Arra
             asset_slot = "book_arila" if rng.randf() < 0.5 else "book_odkaz"
         elif kind in ["coffee_cup", "coffee_bag", "coffee_billboard"]:
             asset_slot = "dokonalakava"
-        props.append(_make_prop(kind, position, radius, tangent.angle() + rng.randf_range(-0.25, 0.25), collidable, slippery, asset_slot, true, rng))
+        var core_prop := _make_prop(kind, position, radius, tangent.angle() + rng.randf_range(-0.25, 0.25), collidable, slippery, asset_slot, true, rng)
+        if kind == "pool_ball":
+            core_prop["number"] = (i % 15) + 1
+        props.append(core_prop)
 
     for i in range(34):
         var kind: String = decorative_kinds[rng.randi_range(0, decorative_kinds.size() - 1)]
@@ -179,7 +190,39 @@ static func _generate_environment_props(map_id: String, route: PackedVector2Arra
             asset_slot = "book_arila" if rng.randf() < 0.5 else "book_odkaz"
         elif kind in ["coffee_cup", "coffee_bag", "coffee_billboard"]:
             asset_slot = "dokonalakava"
-        props.append(_make_prop(kind, position, rng.randf_range(10.0, 20.0), tangent.angle() + rng.randf_range(-PI, PI), false, false, asset_slot, false, rng))
+        var decor_prop := _make_prop(kind, position, rng.randf_range(10.0, 20.0), tangent.angle() + rng.randf_range(-PI, PI), false, false, asset_slot, false, rng)
+        if kind == "pool_ball":
+            decor_prop["number"] = rng.randi_range(1, 15)
+        props.append(decor_prop)
+
+    for i in range(5):
+        var kind: String = track_detail_kinds[rng.randi_range(0, track_detail_kinds.size() - 1)]
+        var segment_index := rng.randi_range(0, route.size() - 1)
+        var a: Vector2 = route[segment_index]
+        var b: Vector2 = route[(segment_index + 1) % route.size()]
+        var tangent := (b - a).normalized()
+        var normal := Vector2(-tangent.y, tangent.x)
+        var side := -1.0 if rng.randf() < 0.5 else 1.0
+        var position := a.lerp(b, rng.randf_range(0.18, 0.82)) + normal * side * rng.randf_range(48.0, 80.0)
+        var asset_slot := ""
+        if kind in ["book", "billboard"]:
+            asset_slot = "book_arila" if rng.randf() < 0.5 else "book_odkaz"
+        elif kind in ["coffee_cup", "coffee_bag", "coffee_billboard"]:
+            asset_slot = "dokonalakava"
+        var detail_prop := _make_prop(kind, position, rng.randf_range(12.0, 21.0), tangent.angle() + rng.randf_range(-PI, PI), false, false, asset_slot, true, rng)
+        if kind == "pool_ball":
+            detail_prop["number"] = rng.randi_range(1, 15)
+        props.append(detail_prop)
+
+    if map_id == "garden" and rng.randi_range(1, 40) == 1:
+        var segment_index := rng.randi_range(0, route.size() - 1)
+        var a: Vector2 = route[segment_index]
+        var b: Vector2 = route[(segment_index + 1) % route.size()]
+        var tangent := (b - a).normalized()
+        var normal := Vector2(-tangent.y, tangent.x)
+        var side := -1.0 if rng.randf() < 0.5 else 1.0
+        var position := a.lerp(b, rng.randf_range(0.25, 0.75)) + normal * side * rng.randf_range(122.0, 205.0)
+        props.append(_make_prop("ladybug", position, 10.0, tangent.angle() + rng.randf_range(-PI, PI), false, false, "", false, rng))
 
     if map_id == "billiards":
         for pocket_position in [Vector2(174, 178), Vector2(1000, 166), Vector2(1826, 178), Vector2(174, 1222), Vector2(1000, 1234), Vector2(1826, 1222)]:

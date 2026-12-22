@@ -19,6 +19,7 @@ func _initialize() -> void:
     assert(ids.size() == 7, "all seven vehicle types should be available")
     assert(RaceCar.SPRITE_SIZE.x >= 80.0 and RaceCar.SPRITE_SIZE.y >= 54.0, "top-down vehicle art should render at a clearly visible size")
     var speeds: Array = []
+    var common_sprite_size := Vector2i.ZERO
     for vehicle_id in ids:
         var spec: Dictionary = VehicleCatalog.get_spec(vehicle_id)
         assert(spec.has("max_speed") and spec.has("acceleration") and spec.has("handling") and spec.has("mass"), "each vehicle needs independent handling stats")
@@ -26,7 +27,10 @@ func _initialize() -> void:
         assert(VehicleCatalog.map_for_vehicle(vehicle_id) == expected_maps[vehicle_id], "vehicle should select its requested environment")
         var sprite := load("res://assets/vehicles/%s.png" % str(vehicle_id)) as Texture2D
         assert(sprite != null, "every vehicle should load its own PNG sprite")
-        assert(sprite.get_width() == 384 and sprite.get_height() == 216, "vehicle sprite dimensions should be consistent")
+        var sprite_size := Vector2i(sprite.get_width(), sprite.get_height())
+        if common_sprite_size == Vector2i.ZERO:
+            common_sprite_size = sprite_size
+        assert(sprite_size.x >= 512 and sprite_size.y >= 288 and sprite_size == common_sprite_size, "vehicle sprite dimensions should be high-resolution and consistent")
         speeds.append(float(spec.max_speed))
     speeds.sort()
     for index in range(1, speeds.size()):

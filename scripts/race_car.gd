@@ -3,7 +3,7 @@ class_name RaceCar
 
 const VehicleSimulation = preload("res://scripts/vehicle_simulation.gd")
 const VehicleCatalog = preload("res://scripts/vehicle_catalog.gd")
-const SPRITE_SIZE := Vector2(82.0, 56.0)
+const SPRITE_SIZE := Vector2(112.0, 63.0)
 
 var sim = VehicleSimulation.new()
 var vehicle_id: String = "racecar"
@@ -18,6 +18,13 @@ var vehicle_texture: Texture2D
 func configure(start_position: Vector2, start_heading: float, p_vehicle_id: String, label: String, human: bool = false, skill: float = 1.0, custom_spec: Dictionary = {}) -> void:
     vehicle_id = p_vehicle_id
     vehicle_texture = load("res://assets/vehicles/%s.png" % vehicle_id) as Texture2D
+    if vehicle_texture != null:
+        var sprite := Sprite2D.new()
+        sprite.name = "VehicleSprite"
+        sprite.texture = vehicle_texture
+        sprite.scale = Vector2(SPRITE_SIZE.x / vehicle_texture.get_width(), SPRITE_SIZE.y / vehicle_texture.get_height())
+        sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+        add_child(sprite)
     vehicle_spec = custom_spec.duplicate(true) if not custom_spec.is_empty() else VehicleCatalog.get_spec(vehicle_id)
     sim = VehicleSimulation.new()
     sim.apply_spec(vehicle_spec)
@@ -59,7 +66,6 @@ func _sync_transform() -> void:
 
 func _draw() -> void:
     if vehicle_texture != null:
-        draw_texture_rect(vehicle_texture, Rect2(-SPRITE_SIZE * 0.5, SPRITE_SIZE), false)
         return
     if vehicle_id == "boat":
         _draw_boat()
