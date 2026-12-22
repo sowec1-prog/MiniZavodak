@@ -11,7 +11,9 @@
 - **22/22 testů PASS** (18 Godot, 4 Python). Geometrie prověřena na 128 seedech; runtime test má 89 kontrol. Průjezdový test dokončí celé kolo běžnou fyzikou hráče a přes obě prkna, bez teleportování.
 - `tests/capture_kitchen.gd` zachycuje skutečnou scénu ve čtyřech připravených herních stavech, s normální hráčovou kamerou a beze změny zoomu: `screenshots/kitchen-start.png`, `kitchen-crossing.png`, `kitchen-counter.png`, `kitchen-stove.png`. Vše **1280×720**, vizuálně zkontrolováno.
 - Windows EXE i instalátor znovu sestaveny. Skutečné `hraj.exe` bylo spuštěno a přes normální menu/garáž otevřelo novou kuchyň; viditelné okno ověřeno. Nová instalace/odinstalace nebyla prováděna.
-- Publikaci zdrojů a nahrazení existujícího Release `v1.0.0` zaznamenat po vzdáleném read-backu.
+- Publikováno: zdrojový commit `7a12873e398b682826211bec9dbd78a927b11c92` na `main`, vzdálený SHA i klíčové soubory/screenshoty ověřeny po fetch.
+- Stejný Release `v1.0.0` / ID `492655600` přepsán v místě: `hraj.exe` **135 914 576 B** (asset `922734954`), `MiniZavodak-setup.exe` **53 269 964 B** (asset `922741773`). API read-back ověřil názvy, velikosti a SHA-256 digesty proti lokálním souborům; záložní staré assety byly odstraněny až po úspěšném ověření. Tag ani verze se neměnily.
+- Tento záznam o publikaci je v následném dokumentačním commitu; herní obsah je ve zdrojovém commitu výše.
 
 ## Historie před kuchyňskou mapou — níže uvedené velikosti a testové počty jsou starší
 
