@@ -266,7 +266,8 @@ func _show_singleplayer() -> void:
     heading.add_theme_constant_override("outline_size", 3)
     _screen_root.add_child(heading)
 
-    var slots := [Rect2(395, 140, 200, 112), Rect2(610, 132, 205, 115), Rect2(825, 123, 200, 120), Rect2(395, 271, 255, 90), Rect2(675, 267, 340, 100)]
+    # Each hit area stays inside a real cubby, with perspective-following shelf baselines.
+    var slots := [Rect2(398, 175, 112, 76), Rect2(535, 163, 111, 85), Rect2(670, 152, 139, 92), Rect2(398, 281, 112, 68), Rect2(536, 284, 111, 70)]
     _vehicle_buttons.clear()
     var ids := VehicleCatalog.ids()
     for index in range(ids.size()):

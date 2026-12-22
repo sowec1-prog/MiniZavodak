@@ -2,7 +2,8 @@ extends SceneTree
 
 const MainScene = preload("res://scenes/main.tscn")
 const IDS := ["racecar", "pickup", "taxi", "offroader", "boat"]
-const SLOTS := [Rect2(395, 140, 200, 112), Rect2(610, 132, 205, 115), Rect2(825, 123, 200, 120), Rect2(395, 271, 255, 90), Rect2(675, 267, 340, 100)]
+# Conservative interiors traced from the supplied photo: never cross the wooden dividers.
+const CUBBY_INTERIORS := [Rect2(394, 171, 120, 83), Rect2(531, 159, 119, 93), Rect2(666, 148, 147, 100), Rect2(394, 278, 120, 74), Rect2(532, 280, 119, 78)]
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -28,7 +29,7 @@ func _run() -> void:
     for index in range(IDS.size()):
         var id: String = IDS[index]
         var button: Button = main._vehicle_buttons[id]
-        if not _check(button.get_global_rect() == SLOTS[index], id + " should occupy its wooden shelf slot"):
+        if not _check(CUBBY_INTERIORS[index].encloses(button.get_global_rect()), id + " must stay inside one photographed cubby without crossing wood dividers"):
             return
         var car = button.get_node_or_null("ShelfVehicle")
         if not _check(car is RaceCar and car.vehicle_id == id, id + " should render its actual RaceCar sprite on the shelf"):
