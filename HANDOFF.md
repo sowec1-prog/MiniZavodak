@@ -1,33 +1,42 @@
 # Mini závoďák — předávka
 
-## Aktuální etapa
+## Předchozí etapa: hlavní menu
 
-Úpravy se týkají **pouze hlavního menu**. Neměnit mapy, fyziku, kolize, člun ani logiku lobby. Výběr singleplayeru, multiplayeru, lobby a nastavení dál volá původní handlery.
+Menu-only commit `179b63477f838d6eec25197a67e2ef4191d049bd` je pushnutý na `main`. Menu, mapy, fyzika, kolize a lobby nebyly součástí nynější etapy modelů.
 
-## Menu
+## Aktuální etapa: modely vozidel a člunu
 
-- Nové celoobrazovkové teplé dřevěné pozadí bez dráhy a debug značek: `assets/backgrounds/menu_table.png`.
-- `assets/backgrounds/menu_table_shared.png` je kopie původního pozadí z HEAD před redizajnem. `_new_page(false)` ho používá, aby garáž, multiplayer, lobby a nastavení nezměnily vzhled.
-- Wordmark a ikony: `assets/ui/menu_logo.png`, `menu_play.png`, `menu_people.png`, `menu_lobby.png`, `menu_settings.png`.
-- Generátor menu assetů: `tools/generate_menu_assets.py` (Pillow; preferuje Windows font Candara Bold, má fallback).
-- Lokalizace zůstává CZ/SK/EN/DE/UK; rozměry textů v hlavních tlačítkách, podtitulu a ukončení pokrývá `tests/test_main_menu_layout.gd`.
-- Hlavní menu nepřidává hráčský profil: projekt ho zatím neukládá.
+- Vyměněno všech sedm Sprite2D assetů: `racecar`, `pickup`, `taxi`, `offroader`, `sports_car`, `van`, `boat`.
+- Textury zůstávají 768×432 RGBA s průhledným pozadím a dosavadní orientací/škálou. `tools/render_vehicle_sprites.gd` je autoritativní 3D renderer; `tools/generate_vehicle_sprites.py` ho spouští.
+- Auta mají rozlišené karoserie, lak, stínování, kola s disky, skla, světla a typové znaky (křídlo, korba, TAXI, offroad kola/spare, dlouhá dodávka). Člun má trup, palubu, motor vzadu a vodní stopu.
+- Garážové screenshoty všech sedmi vozidel a dvě závodní scény jsou v `screenshots/`, 1280×720. Vizuální kontrola: garážová vozidla jsou rozpoznatelná a nezakrytá; v `race-kitchen.png` je šest různých aut odděleně, v `race-bath-boat.png` šest člunů odděleně.
+- Zachycení: `tests/capture_vehicle_states.gd`. Test kvality textur: `tests/test_vehicle_art_quality.py`.
 
-## Vizuální důkazy
+Přesné screenshoty:
 
-Všechny soubory mají 1280×720:
-
-- `screenshots/main-menu.png`
-- `screenshots/main-menu-focus-singleplayer.png`
-- `screenshots/main-menu-language-open.png`
-
-Zachycení stavů: `tests/capture_main_menu_states.gd`.
+- `screenshots/garage-racecar.png`
+- `screenshots/garage-pickup.png`
+- `screenshots/garage-taxi.png`
+- `screenshots/garage-offroad.png`
+- `screenshots/garage-sports.png`
+- `screenshots/garage-van.png`
+- `screenshots/garage-boat.png`
+- `screenshots/race-kitchen.png`
+- `screenshots/race-bath-boat.png`
 
 ## Ověření
 
-1. `godot --headless --editor --path . --quit`
-2. Spusť všechny `tests/test_*.gd` přes `godot --headless --path . --script <test>` (každý samostatný proces; ukončení s nenulovým kódem je chyba).
-3. Pro vizuální screenshoty spusť bez `--headless`: `godot --path . --script tests/capture_main_menu_states.gd`.
-4. Zkontroluj, že staging/commit obsahuje jen hlavní menu, jeho assety, tři screenshoty, testy a tento HANDOFF. `NUL` je lokální Windows artefakt, nestagovat.
+- `python tools/generate_vehicle_sprites.py` — PASS.
+- `python tests/test_vehicle_art_quality.py` — PASS.
+- Všech 13 `tests/test_*.gd` — PASS.
+- Kompletní běh: **14/14 testů PASS**.
+- Screenshot capture script doběhl úspěšně; všech devět souborů má 1280×720.
+- Modelový commit hash bude zapsán v následném finálním zápisu, jakmile bude commit vytvořen.
 
-Tato etapa nevyžaduje export hry ani změnu GitHub Release; po jednom menu-only commitu pushni `main` a ověř remote SHA.
+## Windows export a Release 1.0.0
+
+Znovusestavení `hraj.exe` a instalátoru, smoke test aplikace, aktualizace existujícího GitHub Release `v1.0.0` a ověření velikostí jsou **ještě neprovedené**. Dokud export nebude úspěšný, Release se nemění. Po ověření budou níže uvedeny výsledné velikosti a stav assetů.
+
+## Bezpečnost a rozsah
+
+Nesměňovat do této etapy změny menu, map, fyziky, kolizí ani lobby. Necommitovat lokální artefakt `NUL` ani žádná hesla, Wi-Fi údaje či tokeny. Při publikaci Release 1.0.0 ponechat stejný tag/verzi.
