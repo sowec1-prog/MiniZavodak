@@ -1,0 +1,12 @@
+.godot/
+.export/
+build/
+__pycache__/
+*.tmp
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
