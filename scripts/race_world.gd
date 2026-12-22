@@ -21,7 +21,11 @@ var map_votes: Array = []
 var track: PackedVector2Array = PackedVector2Array()
 var _render_track: PackedVector2Array = PackedVector2Array()
 var shortcuts: Array = []
+var props: Array = []
 var obstacles: Array = []
+var surface_hazards: Array = []
+var pockets: Array = []
+var _ad_textures: Dictionary = {}
 var cars: Array = []
 var progress: Array = []
 var cameras_by_player: Dictionary = {}
@@ -56,7 +60,11 @@ func _ready() -> void:
     var layout: Dictionary = RaceRules.generate_layout(map_id, seed_value)
     track = layout.route
     shortcuts = layout.shortcuts
+    props = layout.props
     obstacles = layout.obstacles
+    surface_hazards = layout.surface_hazards
+    pockets = layout.pockets
+    _load_ad_textures()
     _build_render_track()
     _spawn_field()
     _build_hud()
@@ -72,12 +80,15 @@ func _physics_process(delta: float) -> void:
         var car = cars[i]
         var state = progress[i]
         var offroad := _is_offroad(car.sim.position)
+        var slippery := _is_slippery(car.sim.position)
         var turn_before: float = car.sim.heading
         if i == 0:
-            car.drive_player(dt, offroad)
+            car.drive_player(dt, offroad, slippery)
         else:
-            car.drive_npc(dt, track[state.next_checkpoint], offroad)
+            car.drive_npc(dt, track[state.next_checkpoint], offroad, slippery)
         _collision_cooldowns[i] = maxf(0.0, float(_collision_cooldowns[i]) - dt)
+        _apply_whirlpool_force(i, dt)
+        _resolve_pocket_trap(i)
         _resolve_obstacle_collision(i)
         var speed := absf(car.sim.speed)
         var turning := absf(wrapf(car.sim.heading - turn_before, -PI, PI))
@@ -179,12 +190,27 @@ func _check_checkpoint(car_index: int) -> void:
         if car_index == 0 and state.finished:
             _finish_race()
 
+func _load_ad_textures() -> void:
+    _ad_textures = {
+        "book_arila": load("res://assets/ads/book_arila.png"),
+        "book_odkaz": load("res://assets/ads/book_odkaz.png"),
+        "dokonalakava": load("res://assets/ads/dokonalakava.png"),
+    }
+
 func _is_offroad(point: Vector2) -> bool:
     var nearest := _distance_to_closed_route(point, track)
     for shortcut in shortcuts:
         var shortcut_distance := _distance_to_open_path(point, shortcut.points)
         nearest = minf(nearest, shortcut_distance)
     return nearest > COURSE_HALF_WIDTH
+
+func _is_slippery(point: Vector2) -> bool:
+    for hazard in surface_hazards:
+        if not bool(hazard.get("slippery", false)):
+            continue
+        if point.distance_to(hazard.position) <= float(hazard.radius):
+            return true
+    return false
 
 func _distance_to_closed_route(point: Vector2, path: PackedVector2Array) -> float:
     var nearest := INF
@@ -202,6 +228,37 @@ func _distance_to_open_path(point: Vector2, path: PackedVector2Array) -> float:
 
 func _is_near_polyline(point: Vector2, path: PackedVector2Array, radius: float) -> bool:
     return _distance_to_open_path(point, path) <= radius
+
+func _apply_whirlpool_force(car_index: int, delta: float) -> void:
+    if car_index < 0 or car_index >= cars.size() or map_id != "bath":
+        return
+    var car = cars[car_index]
+    for hazard in surface_hazards:
+        if str(hazard.get("kind", "")) != "whirlpool":
+            continue
+        var offset: Vector2 = hazard.position - car.sim.position
+        var distance := offset.length()
+        var radius := float(hazard.radius)
+        if distance <= radius + 110.0 and distance > 0.01:
+            var strength := clampf((radius + 110.0 - distance) / 110.0, 0.0, 1.0)
+            car.sim.position += offset / distance * minf(105.0, 210.0 * strength) * maxf(delta, 0.0)
+            car.position = car.sim.position
+            car.queue_redraw()
+        return
+
+func _resolve_pocket_trap(car_index: int) -> bool:
+    if car_index < 0 or car_index >= cars.size() or pockets.is_empty() or float(_collision_cooldowns[car_index]) > 0.0:
+        return false
+    var car = cars[car_index]
+    for pocket in pockets:
+        if car.sim.position.distance_to(pocket.position) <= float(pocket.radius):
+            car.sim.apply_obstacle_hit(0.12)
+            var checkpoint_index: int = progress[car_index].next_checkpoint
+            car.sim.position = track[checkpoint_index]
+            car.position = car.sim.position
+            _collision_cooldowns[car_index] = 0.75
+            return true
+    return false
 
 func _resolve_obstacle_collision(car_index: int) -> bool:
     if car_index < 0 or car_index >= cars.size() or float(_collision_cooldowns[car_index]) > 0.0:
@@ -386,9 +443,9 @@ func _draw() -> void:
             _draw_bath_background()
         _:
             _draw_kitchen_background()
+    _draw_generated_props()
     _draw_route_guides()
     _draw_shortcuts()
-    _draw_surface_obstacles()
     _draw_trail_marks()
     var title_color := Color("#dff6fb") if map_id == "bath" else Color("#3d2920")
     draw_string(ThemeDB.fallback_font, Vector2(175, 195), VehicleCatalog.map_name(map_id).to_upper() + "  /  OKRUH " + str(seed_value % 10000), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, title_color)
@@ -485,6 +542,107 @@ func _draw_shortcuts() -> void:
             var tangent := (points[points.size() - 1] - points[points.size() - 2]).normalized()
             _draw_surface_arrow(end, tangent, color)
             draw_string(ThemeDB.fallback_font, points[1] + Vector2(0.0, -15.0), "ZKRATKA", HORIZONTAL_ALIGNMENT_CENTER, 70.0, 10, Color("#eafff8"))
+
+func _draw_generated_props() -> void:
+    for prop in props:
+        draw_set_transform(prop.position, float(prop.get("rotation", 0.0)), Vector2.ONE * float(prop.get("scale", 1.0)))
+        draw_circle(Vector2(3.0, 5.0), maxf(8.0, float(prop.get("radius", 16.0)) * 0.78), Color(0.03, 0.04, 0.05, 0.20))
+        _draw_generated_prop(prop)
+        draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_generated_prop(prop: Dictionary) -> void:
+    var kind := str(prop.get("kind", ""))
+    var radius := float(prop.get("radius", 16.0))
+    var texture: Texture2D = _ad_textures.get(str(prop.get("asset_slot", "")))
+    match kind:
+        "book", "billboard", "coffee_billboard":
+            var billboard := kind in ["billboard", "coffee_billboard"]
+            var size := Vector2(76.0, 48.0) if billboard else Vector2(38.0, 50.0)
+            if texture != null:
+                draw_texture_rect(texture, Rect2(-size * 0.5, size), false)
+            else:
+                draw_rect(Rect2(-size * 0.5, size), Color("#d5a35b"), true)
+            draw_rect(Rect2(-size * 0.5, size), Color("#423832"), false, 2.0)
+        "coffee_cup":
+            draw_circle(Vector2.ZERO, radius, Color("#f5eee0"))
+            draw_circle(Vector2.ZERO, radius * 0.72, Color("#70452f"))
+            draw_arc(Vector2(radius * 0.86, 0.0), radius * 0.48, -PI * 0.55, PI * 0.55, 16, Color("#f5eee0"), 4.0, true)
+            if texture != null:
+                draw_texture_rect(texture, Rect2(Vector2(-radius * 0.48, -5.0), Vector2(radius * 0.96, 10.0)), false)
+        "coffee_bag":
+            draw_colored_polygon(PackedVector2Array([Vector2(-radius * 0.72, -radius), Vector2(radius * 0.72, -radius), Vector2(radius, radius), Vector2(-radius, radius)]), Color("#9b633c"))
+            if texture != null:
+                draw_texture_rect(texture, Rect2(Vector2(-radius * 0.68, -radius * 0.32), Vector2(radius * 1.36, radius * 0.68)), false)
+        "milk_spill":
+            _draw_ellipse(Vector2.ZERO, Vector2(radius * 1.25, radius * 0.68), Color(0.91, 0.96, 0.93, 0.77))
+            draw_arc(Vector2(-5.0, -2.0), radius * 0.56, 0.15, 2.85, 24, Color(1.0, 1.0, 0.98, 0.75), 2.0, true)
+        "oil_spill":
+            _draw_ellipse(Vector2.ZERO, Vector2(radius * 1.22, radius * 0.70), Color(0.08, 0.12, 0.13, 0.76))
+            draw_arc(Vector2.ZERO, radius * 0.58, 0.3, 5.2, 24, Color(0.76, 0.83, 0.58, 0.54), 2.2, true)
+        "whirlpool":
+            _draw_whirlpool(Vector2.ZERO, radius)
+        "pocket":
+            draw_circle(Vector2.ZERO, radius, Color("#17191b"))
+            draw_arc(Vector2.ZERO, radius * 0.82, 0.0, TAU, 28, Color("#b8a26e"), 4.0, true)
+        "pool_ball":
+            draw_circle(Vector2.ZERO, radius, Color("#f4f0e2"))
+            draw_circle(Vector2.ZERO, radius * 0.70, [Color("#e8c841"), Color("#d84d43"), Color("#3d75ba"), Color("#358b62")][int(absf(prop.position.x + prop.position.y)) % 4])
+            draw_circle(Vector2(-radius * 0.18, -radius * 0.2), radius * 0.28, Color("#fffdf4"))
+        "mug":
+            draw_circle(Vector2.ZERO, radius + 3.0, Color("#efe7d8"))
+            draw_circle(Vector2.ZERO, radius - 4.0, Color("#bd7950"))
+            draw_circle(Vector2.ZERO, radius - 9.0, Color("#53382d"))
+            draw_arc(Vector2(radius - 1.0, 0.0), 9.0, -PI * 0.55, PI * 0.55, 16, Color("#efe7d8"), 3.0, true)
+        "plate":
+            draw_circle(Vector2.ZERO, radius + 4.0, Color("#f1ecdf"))
+            draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, Color("#d7cdb9"), 2.0, true)
+            draw_circle(Vector2.ZERO, radius - 8.0, Color("#e7e0d1"))
+        "cutlery", "wrench", "screwdriver", "cue":
+            draw_line(Vector2(-radius, radius * 0.6), Vector2(radius, -radius * 0.6), Color("#42494b"), 9.0, true)
+            draw_line(Vector2(-radius, radius * 0.6), Vector2(radius, -radius * 0.6), Color("#c7cecb"), 4.0, true)
+        "bolt", "nut", "screw":
+            _draw_regular_polygon(Vector2.ZERO, radius, 6, Color("#bbc4c5"), Color("#536067"))
+        "flower_pot":
+            _draw_flower_pot(Vector2.ZERO, Color("#bf6849"), Color("#f1bf62"))
+        "watering_can":
+            draw_rect(Rect2(Vector2(-radius, -radius * 0.55), Vector2(radius * 1.5, radius * 1.1)), Color("#72a78c"), true)
+            draw_line(Vector2(radius * 0.3, 0.0), Vector2(radius * 1.6, -radius * 0.7), Color("#d7e7d3"), 4.0, true)
+        "stone":
+            _draw_regular_polygon(Vector2.ZERO, radius, 7, Color("#877f6a"), Color("#514e47"))
+        "soap":
+            draw_rect(Rect2(Vector2(-radius, -radius * 0.5), Vector2(radius * 2.0, radius)), Color("#e7b5b4"), true)
+        "foam":
+            for bubble in range(5):
+                var point := Vector2(cos(float(bubble) * 1.25), sin(float(bubble) * 1.4)) * radius * 0.42
+                draw_circle(point, radius * 0.42, Color("#efffff", 0.84))
+        "duck":
+            _draw_bath_duck(Vector2.ZERO)
+        "shampoo":
+            draw_rect(Rect2(Vector2(-radius * 0.55, -radius), Vector2(radius * 1.1, radius * 2.0)), Color("#79b9cd"), true)
+            draw_rect(Rect2(Vector2(-radius * 0.34, -radius * 0.5), Vector2(radius * 0.68, radius * 0.55)), Color("#d6edf0"), true)
+        "sponge_bridge":
+            draw_rect(Rect2(Vector2(-radius * 1.8, -radius * 0.6), Vector2(radius * 3.6, radius * 1.2)), Color("#e0c455"), true)
+            draw_line(Vector2(-radius * 1.4, -radius * 0.25), Vector2(radius * 1.4, -radius * 0.25), Color("#f8e98e"), 3.0, true)
+        "perimeter_board":
+            draw_rect(Rect2(Vector2(-radius * 1.7, -radius * 0.45), Vector2(radius * 3.4, radius * 0.9)), Color("#596c73"), true)
+            draw_rect(Rect2(Vector2(-radius * 1.5, -radius * 0.3), Vector2(radius * 3.0, radius * 0.6)), Color("#bf986b"), false, 2.0)
+        "hose":
+            draw_arc(Vector2.ZERO, radius, -0.5, 5.4, 30, Color("#3479ae"), 7.0, true)
+        "grass", "flower", "seedling":
+            draw_line(Vector2.ZERO, Vector2(-4.0, -radius), Color("#4d914d"), 3.0, true)
+            draw_circle(Vector2(-4.0, -radius), 5.0, Color("#f2cd56"))
+        "crumbs", "crumb_cluster":
+            for bit in range(7):
+                draw_circle(Vector2(cos(float(bit) * 0.9), sin(float(bit) * 1.7)) * radius * 0.55, 3.5, Color("#8b5a35"))
+        _:
+            draw_circle(Vector2.ZERO, radius, Color("#d5d9d4"))
+
+func _draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
+    var points := PackedVector2Array()
+    for i in range(24):
+        var angle := TAU * float(i) / 24.0
+        points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
+    draw_colored_polygon(points, color)
 
 func _draw_surface_obstacles() -> void:
     for obstacle in obstacles:

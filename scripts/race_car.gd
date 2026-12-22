@@ -34,14 +34,14 @@ func configure(start_position: Vector2, start_heading: float, p_vehicle_id: Stri
     rotation = start_heading
     queue_redraw()
 
-func drive_player(delta: float, offroad: bool) -> void:
+func drive_player(delta: float, offroad: bool, slippery: bool = false) -> void:
     var throttle := Input.get_action_strength("accelerate")
     var brake := Input.get_action_strength("brake")
     var steer := Input.get_axis("steer_left", "steer_right")
-    sim.advance(delta, throttle, brake, steer, offroad, vehicle_id == "boat")
+    sim.advance(delta, throttle, brake, steer, offroad, vehicle_id == "boat", slippery)
     _sync_transform()
 
-func drive_npc(delta: float, target: Vector2, offroad: bool) -> void:
+func drive_npc(delta: float, target: Vector2, offroad: bool, slippery: bool = false) -> void:
     var to_target: Vector2 = target - sim.position
     if to_target.length_squared() < 1.0:
         return
@@ -49,7 +49,7 @@ func drive_npc(delta: float, target: Vector2, offroad: bool) -> void:
     var steer := clampf(angle_error * 1.9, -1.0, 1.0)
     var throttle := 1.0 if absf(angle_error) < 1.75 else 0.68
     var brake := 0.20 if absf(angle_error) > 2.35 else 0.0
-    sim.advance(delta, throttle, brake, steer, offroad, vehicle_id == "boat")
+    sim.advance(delta, throttle, brake, steer, offroad, vehicle_id == "boat", slippery)
     _sync_transform()
 
 func _sync_transform() -> void:

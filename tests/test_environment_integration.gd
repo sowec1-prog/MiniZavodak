@@ -72,6 +72,9 @@ func _run() -> void:
         return
     if not _check(pool.cars[0].sim.speed < pocketed_speed, "falling into a pocket should slow and reset the car"):
         return
+    pool.cars[0].sim.position = pool.pockets[0].position
+    if not _check(not pool._resolve_pocket_trap(0), "pocket cooldown should prevent an immediate repeated reset"):
+        return
     print("PASS: live prop collisions, milk traction, whirlpool pull and billiards pocket traps")
     quit(0)
 

@@ -6,7 +6,9 @@ Godot 4 projekt pro Windows. Kód i grafika jsou vlastní; hra používá jen ob
 
 - Hlavní menu, garáž se sedmi vozidly a jejich jízdními statistikami.
 - Singleplayer: jedno hráčské auto a pět NPC; lokální hostovací test podporuje pole 6–10 vozů s NPC doplněním.
-- Čtyři mapy: kuchyňský stůl, dílenský stůl, zahrada a vana s čluny. Volba vozu vybírá prostředí; vana používá pouze čluny.
+- Pět tematických map: kuchyňský stůl, dílenský stůl, zahrada, vana s čluny a kulečníkový stůl. Volba vozu vybírá prostředí; vana používá pouze čluny.
+- Procedurální rekvizity se generují deterministicky podle seedu (nejméně 36 na mapu), vykreslují se ve scéně a kolidují podle typu. Mléko a olej snižují přilnavost; vír přitahuje čluny; kapsy kulečníku zpomalí a vrátí vůz k dalšímu checkpointu.
+- Kuchyňské knihy Arila/Odkaz a Dokonalá káva používají vyměnitelné obrázky z `assets/ads/`; jejich místa se generují podle seedu.
 - Vozidla mají individuální rychlost, zrychlení, ovladatelnost a hmotnost. Simulace člunu používá vodní režim.
 - Seedovaná trať s okraji, startovní čárou a checkpointy; počítání kol a kamera hráče.
 - Vozidla používají vlastní PNG sprity generované v konzistentním stylu; karoserie mají tvarové rozdíly, lesk, okna, světla, kola a disky. Mapy se kreslí procedurálně s tematickými rekvizitami; závody vykreslují smykové stopy, prach a vodní brázdu.
@@ -21,6 +23,7 @@ Aktuální kontrolní snímky 1280×720 jsou ve složce `screenshots/`:
 - `map-workshop.png` — dílenský stůl
 - `map-garden.png` — zahrada
 - `map-bath.png` — vana s čluny
+- `map-billiards.png` — kulečníkový stůl
 
 PNG zdrojové sprity jsou v `assets/vehicles/`; regenerují se příkazem `python tools/generate_vehicle_sprites.py` (Pillow je potřeba jen pro regeneraci, ne pro hraní).
 
@@ -57,6 +60,9 @@ godot --headless --path . --script tests/test_vehicle_catalog.gd
 godot --headless --path . --script tests/test_race_logic.gd
 godot --headless --path . --script tests/test_race_scene.gd
 godot --headless --path . --script tests/test_main_flow.gd
+godot --headless --path . --script tests/test_track_generation.gd
+godot --headless --path . --script tests/test_environment_generation.gd
+godot --headless --path . --script tests/test_environment_integration.gd
 ```
 
 Snímky se pořizují v běžícím rendereru (ne headless):
@@ -65,4 +71,4 @@ Snímky se pořizují v běžícím rendereru (ne headless):
 godot --path . --script tests/capture_garage.gd
 ```
 
-Snímky tratí v tomto testu používají zmenšený přehledový zoom pro kontrolu celého prostředí; běžná hra zachovává sledovací kameru hráče.
+Snímky tratí pořizuje skutečná závodní scéna při rozlišení 1280×720 se sledovací kamerou hry; patří sem i kulečníková mapa.

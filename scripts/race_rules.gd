@@ -134,8 +134,8 @@ static func _generate_environment_props(map_id: String, route: PackedVector2Arra
             core_kinds = ["pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball", "pool_ball"]
             decorative_kinds = ["pool_ball", "chalk", "cue", "triangle_rack"]
         _:
-            core_kinds = ["mug", "plate", "cutlery", "crumbs", "milk_spill", "book", "billboard", "mug", "plate", "book"]
-            decorative_kinds = ["plate", "mug", "cutlery", "crumbs", "book", "billboard", "napkin"]
+            core_kinds = ["mug", "plate", "cutlery", "crumbs", "milk_spill", "book", "billboard", "mug", "plate", "book", "coffee_cup", "coffee_bag", "coffee_billboard"]
+            decorative_kinds = ["plate", "mug", "cutlery", "crumbs", "book", "billboard", "napkin", "coffee_cup", "coffee_bag", "coffee_billboard"]
 
     var props: Array = []
     for i in range(core_kinds.size()):
@@ -150,7 +150,7 @@ static func _generate_environment_props(map_id: String, route: PackedVector2Arra
         var slippery := kind == "milk_spill" or kind == "oil_spill"
         var offset := 0.0
         if collidable and kind != "whirlpool":
-            offset = side * rng.randf_range(46.0, 60.0)
+            offset = side * rng.randf_range(24.0, 34.0)
         elif kind == "billboard" or kind == "perimeter_board":
             offset = side * rng.randf_range(165.0, 220.0)
         elif kind not in ["whirlpool", "milk_spill", "oil_spill", "sponge_bridge"]:
@@ -158,8 +158,10 @@ static func _generate_environment_props(map_id: String, route: PackedVector2Arra
         var position := a.lerp(b, rng.randf_range(0.28, 0.73)) + normal * offset
         var radius := 70.0 if slippery else (58.0 if kind == "whirlpool" else rng.randf_range(14.0, 24.0))
         var asset_slot := ""
-        if kind == "book" or kind == "billboard":
+        if kind in ["book", "billboard"]:
             asset_slot = "book_arila" if rng.randf() < 0.5 else "book_odkaz"
+        elif kind in ["coffee_cup", "coffee_bag", "coffee_billboard"]:
+            asset_slot = "dokonalakava"
         props.append(_make_prop(kind, position, radius, tangent.angle() + rng.randf_range(-0.25, 0.25), collidable, slippery, asset_slot, true, rng))
 
     for i in range(34):
@@ -173,8 +175,10 @@ static func _generate_environment_props(map_id: String, route: PackedVector2Arra
         var position := a.lerp(b, rng.randf_range(0.18, 0.82)) + normal * side * rng.randf_range(118.0, 240.0)
         position = position.clamp(Vector2(130.0, 125.0), Vector2(1870.0, 1275.0))
         var asset_slot := ""
-        if kind == "book" or kind == "billboard":
+        if kind in ["book", "billboard"]:
             asset_slot = "book_arila" if rng.randf() < 0.5 else "book_odkaz"
+        elif kind in ["coffee_cup", "coffee_bag", "coffee_billboard"]:
+            asset_slot = "dokonalakava"
         props.append(_make_prop(kind, position, rng.randf_range(10.0, 20.0), tangent.angle() + rng.randf_range(-PI, PI), false, false, asset_slot, false, rng))
 
     if map_id == "billiards":
@@ -183,7 +187,7 @@ static func _generate_environment_props(map_id: String, route: PackedVector2Arra
     return props
 
 static func _is_collidable_prop(kind: String) -> bool:
-    return kind in ["mug", "plate", "cutlery", "book", "soap", "duck", "shampoo", "foam", "wrench", "bolt", "nut", "screw", "flower_pot", "watering_can", "stone", "pool_ball", "whirlpool"]
+    return kind in ["mug", "plate", "cutlery", "book", "coffee_cup", "coffee_bag", "soap", "duck", "shampoo", "foam", "wrench", "bolt", "nut", "screw", "flower_pot", "watering_can", "stone", "pool_ball", "whirlpool"]
 
 static func _make_prop(kind: String, position: Vector2, radius: float, rotation: float, collidable: bool, slippery: bool, asset_slot: String, on_track: bool, rng: RandomNumberGenerator) -> Dictionary:
     return {

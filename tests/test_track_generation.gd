@@ -11,7 +11,18 @@ func _initialize() -> void:
     assert(route != RaceRules.generate_layout("kitchen", 914).route, "different seeds should vary the circuit")
     assert(first.obstacles.size() >= 4, "each surface should place slowing obstacles along its course")
     for obstacle in first.obstacles:
-        assert(_distance_to_route(obstacle.position, route) <= 36.0, "obstacles should be placed on the driving surface")
+        var obstacle_distance := _distance_to_route(obstacle.position, route)
+        if obstacle_distance > 36.0:
+            printerr("FAIL: obstacle %s is %.1f px from the driving surface (limit 36.0)" % [str(obstacle.kind), obstacle_distance])
+            quit(1)
+            return
+    for map_id in RaceRules.MAP_IDS:
+        for seed in range(24):
+            var layout: Dictionary = RaceRules.generate_layout(str(map_id), seed)
+            if not _has_clear_lane(layout):
+                printerr("FAIL: %s seed %d blocks every sampled route lane" % [str(map_id), seed])
+                quit(1)
+                return
     var bath_layout: Dictionary = RaceRules.generate_layout("bath", 913)
     var has_whirlpool := false
     for obstacle in bath_layout.obstacles:
@@ -53,6 +64,30 @@ func _initialize() -> void:
     assert(seen_shortcut and seen_dead_end and seen_no_shortcut, "seeded generation should include open, dead-end, and no-shortcut layouts")
     print("PASS: irregular seeded circuits, bounded shortcuts, dead ends, and on-course obstacles")
     quit(0)
+
+func _has_clear_lane(layout: Dictionary) -> bool:
+    var route: PackedVector2Array = layout.route
+    var obstacles: Array = layout.obstacles
+    for segment_index in range(route.size()):
+        var a: Vector2 = route[segment_index]
+        var b: Vector2 = route[(segment_index + 1) % route.size()]
+        var tangent := (b - a).normalized()
+        var normal := Vector2(-tangent.y, tangent.x)
+        var midpoint := a.lerp(b, 0.5)
+        var has_open_line := false
+        for lane_offset in [-82.0, -64.0, -45.0, 0.0, 45.0, 64.0, 82.0]:
+            var candidate: Vector2 = midpoint + normal * lane_offset
+            var blocked := false
+            for obstacle in obstacles:
+                if candidate.distance_to(obstacle.position) <= float(obstacle.radius) + 22.0:
+                    blocked = true
+                    break
+            if not blocked:
+                has_open_line = true
+                break
+        if not has_open_line:
+            return false
+    return true
 
 func _distance_to_route(position: Vector2, route: PackedVector2Array) -> float:
     var nearest := INF

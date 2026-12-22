@@ -23,6 +23,7 @@ func _capture() -> void:
         {"name": "workshop", "vehicle": "pickup"},
         {"name": "garden", "vehicle": "offroader"},
         {"name": "bath", "vehicle": "boat"},
+        {"name": "billiards", "vehicle": "sports_car"},
     ]
     for setup in map_setups:
         main._start_race(3, 6, str(setup.vehicle))
@@ -43,7 +44,7 @@ func _capture() -> void:
 
     main.queue_free()
     await process_frame
-    print("SCREENSHOTS: garage plus kitchen, workshop, garden and bath maps at 1280x720")
+    print("SCREENSHOTS: garage plus kitchen, workshop, garden, bath and billiards maps at 1280x720")
     quit(0)
 
 func _save_capture(filename: String) -> void:

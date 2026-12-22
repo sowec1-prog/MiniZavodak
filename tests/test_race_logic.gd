@@ -45,6 +45,13 @@ func _initialize() -> void:
     assert(car.heading > 0.0, "steering while moving should rotate the car")
     car.advance(10.0, 1.0, 0.0, 0.0)
     assert(car.speed <= car.max_speed, "speed must stay below its car-specific cap")
+    var dry_turn := VehicleSimulation.new()
+    dry_turn.speed = 200.0
+    dry_turn.advance(0.1, 0.0, 0.0, 1.0, false, false, false)
+    var slick_turn := VehicleSimulation.new()
+    slick_turn.speed = 200.0
+    slick_turn.advance(0.1, 0.0, 0.0, 1.0, false, false, true)
+    assert(absf(slick_turn.heading) < absf(dry_turn.heading), "milk and oil should reduce steering grip on the surface")
     car.speed = 250.0
     car.apply_obstacle_hit()
     assert(car.speed > 0.0 and car.speed < 250.0, "hitting a track obstacle should slow the car without stopping it")
