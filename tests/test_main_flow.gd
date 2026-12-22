@@ -14,7 +14,7 @@ func _run() -> void:
     main._show_singleplayer()
     await process_frame
     assert(is_instance_valid(main._screen_root), "single-player setup page should be created")
-    assert(main._vehicle_buttons.size() == 7, "garage should expose all seven vehicle choices")
+    assert(main._vehicle_buttons.size() == 5, "garage should expose exactly five vehicle choices")
     main._select_vehicle("pickup")
     assert(main._map_label.text.contains("DÍLENSKÝ STŮL"), "pickup should update the selected map")
     main._select_vehicle("boat")

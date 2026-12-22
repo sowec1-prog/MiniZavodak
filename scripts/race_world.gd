@@ -8,6 +8,7 @@ const RaceRules = preload("res://scripts/race_rules.gd")
 const RaceProgressScript = preload("res://scripts/race_progress.gd")
 const RaceCarScript = preload("res://scripts/race_car.gd")
 const VehicleCatalog = preload("res://scripts/vehicle_catalog.gd")
+const VehiclePalette = preload("res://scripts/vehicle_palette.gd")
 const GameLocalizationScript = preload("res://scripts/game_localization.gd")
 
 const COURSE_HALF_WIDTH := 94.0
@@ -18,6 +19,7 @@ var field_size: int = 6
 var seed_value: int = 0
 var map_id: String = "kitchen"
 var player_vehicle_id: String = "racecar"
+var player_paint_color: Color = Color(0.0, 0.0, 0.0, 0.0)
 var language: String = "cz"
 var _localization = GameLocalizationScript.new()
 var map_votes: Array = []
@@ -47,12 +49,13 @@ var _trail_timers: Array = []
 var _collision_cooldowns: Array = []
 var _active_shortcut_targets: Array = []
 
-func configure(p_lap_goal: int, p_seed: int, p_field_size: int = 6, p_player_vehicle_id: String = "racecar", p_map_votes: Array = [], p_language: String = "cz") -> void:
+func configure(p_lap_goal: int, p_seed: int, p_field_size: int = 6, p_player_vehicle_id: String = "racecar", p_map_votes: Array = [], p_language: String = "cz", p_player_paint_color: Color = Color(0.0, 0.0, 0.0, 0.0)) -> void:
     lap_goal = p_lap_goal
     seed_value = p_seed
     field_size = clampi(p_field_size, 6, 10)
     player_vehicle_id = p_player_vehicle_id
     map_votes = p_map_votes.duplicate()
+    player_paint_color = p_player_paint_color
     language = p_language.to_lower()
     if not _localization.get_supported_languages().has(language):
         language = "cz"
@@ -129,6 +132,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _spawn_field() -> void:
     var tangent := (track[1] - track[0]).normalized()
     var normal := Vector2(-tangent.y, tangent.x)
+    var player_color := player_paint_color
+    if player_color.a <= 0.5:
+        player_color = VehicleCatalog.get_spec(player_vehicle_id).get("color", Color("#e34843"))
+    var npc_colors := VehiclePalette.unique_npc_colors(player_color, field_size - 1, seed_value + 73)
     for i in range(field_size):
         var row := floori(float(i) / 3.0)
         var lane := (i % 3) - 1
@@ -137,7 +144,8 @@ func _spawn_field() -> void:
         var vehicle_id := player_vehicle_id if i == 0 else _npc_vehicle_id(i)
         var spec: Dictionary = VehicleCatalog.get_spec(vehicle_id)
         var skill := 0.96 + float(i % 4) * 0.025
-        car.configure(start, tangent.angle(), vehicle_id, str(spec.name), i == 0, skill, spec)
+        var paint_color: Color = player_color if i == 0 else npc_colors[i - 1]
+        car.configure(start, tangent.angle(), vehicle_id, str(spec.name), i == 0, skill, spec, paint_color)
         add_child(car)
         cars.append(car)
         progress.append(RaceProgressScript.new(track.size(), lap_goal))

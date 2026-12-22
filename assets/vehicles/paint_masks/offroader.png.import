@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhqy13li6g5g1"
-path="res://.godot/imported/garage-sports.png-fc792e7c53c63edc1a69e6d03213baef.ctex"
+uid="uid://bcwdo55ltyioi"
+path="res://.godot/imported/offroader.png-0c0ecb1179d6de9e1a63b039102e3b28.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://screenshots/garage-sports.png"
-dest_files=["res://.godot/imported/garage-sports.png-fc792e7c53c63edc1a69e6d03213baef.ctex"]
+source_file="res://assets/vehicles/paint_masks/offroader.png"
+dest_files=["res://.godot/imported/offroader.png-0c0ecb1179d6de9e1a63b039102e3b28.ctex"]
 
 [params]
 

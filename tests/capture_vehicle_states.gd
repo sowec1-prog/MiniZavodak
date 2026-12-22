@@ -7,8 +7,6 @@ const GARAGE_STATES := [
 	{"id": "pickup", "file": "garage-pickup.png"},
 	{"id": "taxi", "file": "garage-taxi.png"},
 	{"id": "offroader", "file": "garage-offroad.png"},
-	{"id": "sports_car", "file": "garage-sports.png"},
-	{"id": "van", "file": "garage-van.png"},
 	{"id": "boat", "file": "garage-boat.png"},
 ]
 
@@ -34,7 +32,7 @@ func _capture_all() -> void:
 	await _capture_race(main, "boat", "race-bath-boat.png", 735911)
 	main.queue_free()
 	await process_frame
-	print("PASS: seven vehicle garages and two six-entry race captures saved at 1280x720")
+	print("PASS: five vehicle garages and two six-entry race captures saved at 1280x720")
 	quit(0)
 
 func _capture_race(main: Node, vehicle_id: String, filename: String, seed_value: int) -> void:

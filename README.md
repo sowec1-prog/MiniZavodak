@@ -4,9 +4,9 @@ Godot 4 projekt pro Windows. Kód i grafika jsou vlastní; hra používá jen ob
 
 ## Aktuální stav
 
-- Hlavní menu, garáž se sedmi vozidly a jejich jízdními statistikami.
+- Hlavní menu, garáž s pěti vozidly (`racecar`, `pickup`, `taxi`, `offroader`, `boat`) a jejich jízdními statistikami.
 - Singleplayer: jedno hráčské auto a pět NPC; lokální hostovací test podporuje pole 6–10 vozů s NPC doplněním.
-- Pět tematických map: kuchyňský stůl, dílenský stůl, zahrada, vana s čluny a kulečníkový stůl. Volba vozu vybírá prostředí; vana používá pouze čluny.
+- Pět tematických map: kuchyňský stůl, dílenský stůl, zahrada, vana s čluny a kulečníkový stůl. Vana používá pouze čluny; kulečníková mapa zůstává dostupná přes hlasování o mapě.
 - Procedurální rekvizity se generují deterministicky podle seedu (nejméně 36 na mapu), vykreslují se ve scéně a kolidují podle typu. Mléko a olej snižují přilnavost; vír přitahuje čluny; kapsy kulečníku zpomalí a vrátí vůz k dalšímu checkpointu.
 - Kuchyňské knihy Arila/Odkaz a Dokonalá káva používají vyměnitelné obrázky z `assets/ads/`; jejich místa se generují podle seedu.
 - Vozidla mají individuální rychlost, zrychlení, ovladatelnost a hmotnost. Simulace člunu používá vodní režim.
@@ -27,7 +27,7 @@ Aktuální kontrolní snímky 1280×720 jsou ve složce `screenshots/`:
 - `map-bath.png` — vana s čluny
 - `map-billiards.png` — kulečníkový stůl
 
-PNG zdrojové sprity jsou v `assets/vehicles/`; regenerují se příkazem `python tools/generate_vehicle_sprites.py` (Pillow je potřeba jen pro regeneraci, ne pro hraní).
+Pět herních spriteů a jejich malovací masky jsou v `assets/vehicles/`; importují se ze zdrojových WEBP v `assets/vehicles/source/` příkazem `python tools/import_vehicle_models.py` (Pillow a NumPy jsou potřeba jen pro regeneraci, ne pro hraní).
 
 Pět herních povrchů, stolní scénu menu a vlaječku lze obnovit příkazem `python tools/generate_surface_assets.py` (Pillow je potřeba jen pro regeneraci).
 

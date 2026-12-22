@@ -177,7 +177,7 @@ def create_menu():
     composite_prop(base, "cutlery.png", (525, 565), (176, 176), -6, scale)
     composite_prop(base, "coffee_bag.png", (920, 615), (150, 150), 11, scale)
     # Embed the actual top-down in-game vehicle sprites with soft cast shadows.
-    for filename, center, angle in [("racecar.png",(648,342),-17),("sports_car.png",(852,387),9),("pickup.png",(622,536),-8)]:
+    for filename, center, angle in [("racecar.png",(648,342),-17),("pickup.png",(622,536),-8)]:
         path = ROOT / "assets" / "vehicles" / filename
         if not path.exists(): continue
         car = Image.open(path).convert("RGBA").resize((p(220),p(124)), Image.Resampling.LANCZOS).rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)

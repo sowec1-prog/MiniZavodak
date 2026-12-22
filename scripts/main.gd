@@ -4,6 +4,7 @@ const RaceScene = preload("res://scenes/race.tscn")
 const AudioManagerScript = preload("res://scripts/audio_manager.gd")
 const VehicleCatalog = preload("res://scripts/vehicle_catalog.gd")
 const GameLocalizationScript = preload("res://scripts/game_localization.gd")
+const VehiclePalette = preload("res://scripts/vehicle_palette.gd")
 
 const DEFAULT_CONTROLS := {
     "accelerate": KEY_W,
@@ -31,11 +32,15 @@ var _car_preview_label: Label
 var _map_label: Label
 var _car_stats_label: Label
 var _vehicle_buttons: Dictionary = {}
+var _vehicle_color_buttons: Array[Button] = []
+var _vehicle_color_label: Label
+var _profile_path: String = "user://settings.cfg"
 var _settings: Dictionary = {
     "controls": DEFAULT_CONTROLS.duplicate(),
     "music": 0.28,
     "effects": 0.42,
     "language": "cz",
+    "vehicle_colors": {},
 }
 var _screen_root: Control
 var _audio_manager: Node
@@ -245,107 +250,244 @@ func _show_main_menu() -> void:
 func _show_singleplayer() -> void:
     _active_page = "singleplayer"
     _new_page()
-    var center := _centered_column(850)
-    _add_back_row(center, _text("garage.title"), _text("garage.subtitle"))
+    # The garage is a 1280x720 workshop: controls sit inside the empty cubbies.
+    var back := Button.new()
+    back.name = "GarageBack"
+    back.text = "‹  " + _text("ui.back")
+    back.position = Vector2(28, 28)
+    back.size = Vector2(140, 42)
+    _style_main_menu_action(back)
+    back.add_theme_font_size_override("font_size", 16)
+    back.pressed.connect(_show_main_menu)
+    _screen_root.add_child(back)
+    var heading := _label(_text("garage.title"), 23, Color("#fff0cf"))
+    heading.position = Vector2(28, 80)
+    heading.add_theme_color_override("font_outline_color", Color("#342114"))
+    heading.add_theme_constant_override("outline_size", 3)
+    _screen_root.add_child(heading)
 
-    var showroom := HBoxContainer.new()
-    showroom.alignment = BoxContainer.ALIGNMENT_CENTER
-    showroom.add_theme_constant_override("separation", 14)
-    center.add_child(showroom)
-    var grid := GridContainer.new()
-    grid.columns = 2
-    grid.add_theme_constant_override("h_separation", 10)
-    grid.add_theme_constant_override("v_separation", 9)
-    showroom.add_child(grid)
+    var slots := [Rect2(395, 140, 200, 112), Rect2(610, 132, 205, 115), Rect2(825, 123, 200, 120), Rect2(395, 271, 255, 90), Rect2(675, 267, 340, 100)]
     _vehicle_buttons.clear()
-    for vehicle_id in VehicleCatalog.ids():
-        var spec: Dictionary = VehicleCatalog.get_spec(vehicle_id)
+    var ids := VehicleCatalog.ids()
+    for index in range(ids.size()):
+        var vehicle_id: String = ids[index]
+        var slot: Rect2 = slots[index]
         var button := Button.new()
-        button.text = _text("car." + vehicle_id)
-        button.custom_minimum_size = Vector2(205, 48)
-        _style_button(button, vehicle_id == _selected_car)
+        button.name = "Shelf_" + vehicle_id
+        button.position = slot.position
+        button.size = slot.size
+        button.tooltip_text = _text("car." + vehicle_id)
         button.pressed.connect(_select_vehicle.bind(vehicle_id))
-        grid.add_child(button)
+        _screen_root.add_child(button)
         _vehicle_buttons[vehicle_id] = button
+        var car := RaceCar.new()
+        car.name = "ShelfVehicle"
+        car.configure(Vector2(slot.size.x * 0.5, (slot.size.y - 22) * 0.5), 0.0, vehicle_id, "", false, 1.0, VehicleCatalog.get_spec(vehicle_id), _current_vehicle_color(vehicle_id))
+        var car_scale := minf((slot.size.x - 24) / RaceCar.SPRITE_SIZE.x, (slot.size.y - 30) / RaceCar.SPRITE_SIZE.y)
+        car.scale = Vector2.ONE * car_scale
+        button.add_child(car)
+        var caption := _label(_text("car." + vehicle_id), 14, Color("#fff0cf"))
+        caption.name = "ShelfCaption"
+        caption.position = Vector2(6, slot.size.y - 25)
+        caption.size = Vector2(slot.size.x - 12, 22)
+        caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        button.add_child(caption)
 
-    var preview_panel := PanelContainer.new()
-    preview_panel.custom_minimum_size = Vector2(290, 230)
-    var preview_style := StyleBoxFlat.new()
-    preview_style.bg_color = Color("#26363e")
-    preview_style.corner_radius_top_left = 12
-    preview_style.corner_radius_top_right = 12
-    preview_style.corner_radius_bottom_left = 12
-    preview_style.corner_radius_bottom_right = 12
-    preview_style.content_margin_left = 12
-    preview_style.content_margin_right = 12
-    preview_style.content_margin_top = 8
-    preview_style.content_margin_bottom = 8
-    preview_panel.add_theme_stylebox_override("panel", preview_style)
-    showroom.add_child(preview_panel)
-    var preview_column := VBoxContainer.new()
-    preview_column.alignment = BoxContainer.ALIGNMENT_CENTER
-    preview_column.add_theme_constant_override("separation", 5)
-    preview_panel.add_child(preview_column)
-    var preview_area := Control.new()
-    preview_area.custom_minimum_size = Vector2(260, 118)
-    preview_column.add_child(preview_area)
+    var detail := Control.new()
+    detail.name = "GarageDetail"
+    detail.position = Vector2(400, 390)
+    detail.size = Vector2(600, 180)
+    _screen_root.add_child(detail)
+    var backing := Panel.new()
+    backing.size = detail.size
+    backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var detail_style := StyleBoxFlat.new()
+    detail_style.bg_color = Color(0.08, 0.05, 0.025, 0.36)
+    detail_style.set_corner_radius_all(12)
+    backing.add_theme_stylebox_override("panel", detail_style)
+    detail.add_child(backing)
     _car_preview = RaceCar.new()
-    _car_preview.position = Vector2(130, 59)
-    _car_preview.scale = Vector2(1.9, 1.9)
-    preview_area.add_child(_car_preview)
-    _car_preview_label = _label("", 18, Color("#f4bd4f"))
-    _car_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    preview_column.add_child(_car_preview_label)
-    _map_label = _label("", 14, Color("#d7e0e1"))
-    _map_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    preview_column.add_child(_map_label)
-    _car_stats_label = _label("", 12, Color("#b9c9cc"))
-    _car_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    preview_column.add_child(_car_stats_label)
+    detail.add_child(_car_preview)
+    _car_preview_label = _label("", 23, Color("#f4bd4f"))
+    _car_preview_label.position = Vector2(260, 24)
+    _car_preview_label.size = Vector2(325, 34)
+    _car_preview_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    detail.add_child(_car_preview_label)
+    _map_label = _label("", 14, Color("#fff0cf"))
+    _map_label.position = Vector2(260, 68)
+    _map_label.size = Vector2(325, 36)
+    _map_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    detail.add_child(_map_label)
+    _car_stats_label = _label("", 12, Color("#ead9b9"))
+    _car_stats_label.position = Vector2(260, 114)
+    _car_stats_label.size = Vector2(325, 52)
+    _car_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    detail.add_child(_car_stats_label)
+
+    var palette_host := HBoxContainer.new()
+    palette_host.position = Vector2(1042, 160)
+    _screen_root.add_child(palette_host)
+    _build_vehicle_color_palette(palette_host)
     _refresh_vehicle_selection()
 
     var setup := HBoxContainer.new()
-    setup.alignment = BoxContainer.ALIGNMENT_CENTER
-    setup.add_theme_constant_override("separation", 16)
-    center.add_child(setup)
-    setup.add_child(_label(_text("garage.mode"), 16, Color("#d7e0e1")))
+    setup.name = "GarageRaceSetup"
+    setup.position = Vector2(390, 615)
+    setup.add_theme_constant_override("separation", 10)
+    _screen_root.add_child(setup)
+    setup.add_child(_label(_text("garage.mode"), 15, Color("#fff0cf")))
     _laps_option = OptionButton.new()
     _laps_option.add_item(_text("garage.lap1"), 1)
     _laps_option.add_item(_text("garage.lap3"), 3)
     _laps_option.add_item(_text("garage.lap5"), 5)
     _laps_option.select(1)
-    _laps_option.custom_minimum_size = Vector2(150, 42)
+    _laps_option.custom_minimum_size = Vector2(128, 46)
     setup.add_child(_laps_option)
     var sprint := Button.new()
     sprint.text = _text("garage.sprint")
     sprint.disabled = true
-    sprint.custom_minimum_size = Vector2(190, 42)
+    sprint.custom_minimum_size = Vector2(155, 46)
+    sprint.add_theme_font_size_override("font_size", 14)
     setup.add_child(sprint)
+    var start := Button.new()
+    start.name = "GarageStart"
+    start.text = _text("garage.start")
+    start.custom_minimum_size = Vector2(225, 46)
+    _style_main_menu_action(start, true)
+    start.pressed.connect(func(): _start_race(_laps_option.get_selected_id(), 6, _selected_car))
+    setup.add_child(start)
 
-    _add_menu_button(center, _text("garage.start"), func():
-        _start_race(_laps_option.get_selected_id(), 6, _selected_car)
-    , true)
-    _add_back_button(center)
+func _style_shelf_button(button: Button, selected: bool) -> void:
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.055, 0.035, 0.02, 0.26 if selected else 0.12)
+    normal.border_color = Color("#f4bd4f") if selected else Color(0.95, 0.82, 0.6, 0.22)
+    normal.set_border_width_all(2 if selected else 1)
+    normal.set_corner_radius_all(12)
+    button.add_theme_stylebox_override("normal", normal)
+    var hover := normal.duplicate()
+    hover.bg_color = Color(0.15, 0.095, 0.04, 0.32)
+    hover.border_color = Color("#ffe5a0")
+    button.add_theme_stylebox_override("hover", hover)
+    var pressed := normal.duplicate()
+    pressed.bg_color = Color(0.055, 0.035, 0.02, 0.35)
+    button.add_theme_stylebox_override("pressed", pressed)
+    var focus := StyleBoxFlat.new()
+    focus.bg_color = Color.TRANSPARENT
+    focus.border_color = Color("#fff0c8")
+    focus.set_border_width_all(2)
+    focus.set_corner_radius_all(12)
+    button.add_theme_stylebox_override("focus", focus)
+
+func _build_vehicle_color_palette(parent: HBoxContainer) -> void:
+    var palette_panel := PanelContainer.new()
+    palette_panel.name = "VehicleColorPanel"
+    palette_panel.custom_minimum_size = Vector2(225, 350)
+    var panel_style := StyleBoxFlat.new()
+    panel_style.bg_color = Color(0.08, 0.05, 0.025, 0.72)
+    panel_style.set_corner_radius_all(12)
+    panel_style.content_margin_left = 8
+    panel_style.content_margin_right = 8
+    panel_style.content_margin_top = 8
+    panel_style.content_margin_bottom = 8
+    palette_panel.add_theme_stylebox_override("panel", panel_style)
+    parent.add_child(palette_panel)
+    var column := VBoxContainer.new()
+    column.alignment = BoxContainer.ALIGNMENT_CENTER
+    column.add_theme_constant_override("separation", 4)
+    palette_panel.add_child(column)
+    var title := _label(_text("garage.color"), 14, Color("#f4bd4f"))
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(title)
+    var palette := GridContainer.new()
+    palette.name = "VehicleColorPalette"
+    palette.columns = 16
+    palette.add_theme_constant_override("h_separation", 1)
+    palette.add_theme_constant_override("v_separation", 1)
+    column.add_child(palette)
+    _vehicle_color_buttons.clear()
+    for index in range(VehiclePalette.COLOR_COUNT):
+        var color := VehiclePalette.color_for_index(index)
+        var button := Button.new()
+        button.name = "PaletteColor_%03d" % index
+        button.custom_minimum_size = Vector2(12, 12)
+        button.focus_mode = Control.FOCUS_NONE
+        button.tooltip_text = "#" + color.to_html(false).to_upper()
+        button.set_meta("palette_index", index)
+        button.set_meta("paint_color", color)
+        button.pressed.connect(_select_vehicle_color.bind(index))
+        palette.add_child(button)
+        _vehicle_color_buttons.append(button)
+    _vehicle_color_label = _label("", 12, Color("#d7e0e1"))
+    _vehicle_color_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(_vehicle_color_label)
+
+func _style_palette_button(button: Button, color: Color, selected: bool) -> void:
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = color
+    normal.border_color = Color("#fff1d1") if selected else Color(0.08, 0.12, 0.14, 0.9)
+    normal.set_border_width_all(2 if selected else 1)
+    normal.set_corner_radius_all(2)
+    normal.content_margin_left = 0
+    normal.content_margin_right = 0
+    normal.content_margin_top = 0
+    normal.content_margin_bottom = 0
+    button.add_theme_stylebox_override("normal", normal)
+    var hover := normal.duplicate()
+    hover.border_color = Color("#ffffff")
+    hover.set_border_width_all(2)
+    button.add_theme_stylebox_override("hover", hover)
+    var pressed := normal.duplicate()
+    pressed.border_color = Color("#f4bd4f")
+    pressed.set_border_width_all(2)
+    button.add_theme_stylebox_override("pressed", pressed)
 
 func _select_vehicle(vehicle_id: String) -> void:
     _selected_car = vehicle_id
     _refresh_vehicle_selection()
+
+func _select_vehicle_color(index: int) -> void:
+    var color := VehiclePalette.color_for_index(index)
+    var colors: Dictionary = _settings.get("vehicle_colors", {})
+    colors[_selected_car] = color
+    _settings.vehicle_colors = colors
+    _save_settings()
+    _refresh_vehicle_selection()
+
+func _current_vehicle_color(vehicle_id: String) -> Color:
+    var colors: Dictionary = _settings.get("vehicle_colors", {})
+    var stored = colors.get(vehicle_id, null)
+    if stored is Color and stored.a > 0.5:
+        return stored
+    if stored is String:
+        return Color.from_string(str(stored), VehicleCatalog.get_spec(vehicle_id).get("color", Color("#e34843")))
+    return VehicleCatalog.get_spec(vehicle_id).get("color", Color("#e34843"))
 
 func _refresh_vehicle_selection() -> void:
     if not is_instance_valid(_car_preview) or not is_instance_valid(_map_label):
         return
     var spec: Dictionary = VehicleCatalog.get_spec(_selected_car)
     var display_name := _text("car." + _selected_car)
-    _car_preview.configure(Vector2(130, 59), 0.0, _selected_car, display_name, true, 1.0, spec)
+    var paint_color := _current_vehicle_color(_selected_car)
+    _car_preview.configure(Vector2(130, 88), 0.0, _selected_car, display_name, true, 1.0, spec, paint_color)
     _car_preview.scale = Vector2(1.9, 1.9)
     _car_preview_label.text = display_name
     _map_label.text = _text("garage.map") + "  •  " + _text("map." + str(spec.map)).to_upper()
     _car_stats_label.text = _text("car.stats") % [spec.max_speed, spec.acceleration, spec.handling, spec.mass]
     for vehicle_id in _vehicle_buttons:
         var button: Button = _vehicle_buttons[vehicle_id]
-        var button_spec: Dictionary = VehicleCatalog.get_spec(str(vehicle_id))
-        button.text = _text("car." + str(vehicle_id)) + ("  ✓" if str(vehicle_id) == _selected_car else "")
-        _style_button(button, str(vehicle_id) == _selected_car)
+        var selected := str(vehicle_id) == _selected_car
+        var caption: Label = button.get_node("ShelfCaption")
+        caption.text = _text("car." + str(vehicle_id)) + ("  ✓" if selected else "")
+        _style_shelf_button(button, selected)
+        var shelf_car: RaceCar = button.get_node("ShelfVehicle")
+        shelf_car.set_paint_color(_current_vehicle_color(str(vehicle_id)))
+    if is_instance_valid(_vehicle_color_label):
+        _vehicle_color_label.text = "#" + paint_color.to_html(false).to_upper()
+    var selected_index := VehiclePalette.color_index(paint_color)
+    for button in _vehicle_color_buttons:
+        var index := int(button.get_meta("palette_index"))
+        _style_palette_button(button, button.get_meta("paint_color"), index == selected_index)
 
 func _show_multiplayer() -> void:
     _active_page = "multiplayer"
@@ -469,10 +611,12 @@ func _apply_controls() -> void:
         alternate.physical_keycode = int(alternates[action])
         InputMap.action_add_event(action, alternate)
 
-func _load_settings() -> void:
+func _load_settings(path: String = "") -> void:
+    var target_path := _profile_path if path.is_empty() else path
     var config := ConfigFile.new()
-    if config.load("user://settings.cfg") != OK:
+    if config.load(target_path) != OK:
         _settings.controls = DEFAULT_CONTROLS.duplicate()
+        _settings.vehicle_colors = {}
         return
     for action in DEFAULT_CONTROLS.keys():
         _settings.controls[action] = int(config.get_value("controls", action, DEFAULT_CONTROLS[action]))
@@ -480,26 +624,39 @@ func _load_settings() -> void:
     _settings.effects = float(config.get_value("audio", "effects", 0.42))
     var saved_language := str(config.get_value("ui", "language", "cz")).to_lower()
     _settings.language = saved_language if _localization.get_supported_languages().has(saved_language) else "cz"
+    var saved_colors = config.get_value("profile", "vehicle_colors", {})
+    var vehicle_colors: Dictionary = {}
+    if saved_colors is Dictionary:
+        for vehicle_id in VehicleCatalog.ids():
+            var stored = saved_colors.get(vehicle_id, null)
+            if typeof(stored) == TYPE_COLOR and stored.a > 0.5:
+                vehicle_colors[vehicle_id] = stored
+            elif typeof(stored) == TYPE_STRING:
+                vehicle_colors[vehicle_id] = Color.from_string(str(stored), VehicleCatalog.get_spec(vehicle_id).get("color", Color("#e34843")))
+    _settings.vehicle_colors = vehicle_colors
 
-func _save_settings() -> void:
+func _save_settings(path: String = "") -> void:
+    var target_path := _profile_path if path.is_empty() else path
     var config := ConfigFile.new()
     for action in DEFAULT_CONTROLS.keys():
         config.set_value("controls", action, int(_settings.controls[action]))
     config.set_value("audio", "music", float(_settings.music))
     config.set_value("audio", "effects", float(_settings.effects))
     config.set_value("ui", "language", _language())
-    config.save("user://settings.cfg")
+    config.set_value("profile", "vehicle_colors", _settings.get("vehicle_colors", {}))
+    config.save(target_path)
 
 func _on_volume_changed(key: String, value: float) -> void:
     _settings[key] = value
     _audio_manager.set_volumes(float(_settings.music), float(_settings.effects))
     _save_settings()
 
-func _start_race(laps: int, field_size: int, vehicle_id: String = "racecar", map_votes: Array = [], p_seed: int = 0) -> void:
+func _start_race(laps: int, field_size: int, vehicle_id: String = "racecar", map_votes: Array = [], p_seed: int = 0, p_player_paint_color: Color = Color(0.0, 0.0, 0.0, 0.0)) -> void:
     _clear_page()
     var race = RaceScene.instantiate()
     var race_seed := p_seed if p_seed != 0 else int(Time.get_ticks_usec() % 2147483647)
-    race.configure(laps, race_seed, field_size, vehicle_id, map_votes, _language())
+    var paint_color := p_player_paint_color if p_player_paint_color.a > 0.5 else _current_vehicle_color(vehicle_id)
+    race.configure(laps, race_seed, field_size, vehicle_id, map_votes, _language(), paint_color)
     race.menu_requested.connect(_show_main_menu)
     race.engine_speed_changed.connect(Callable(_audio_manager, "set_engine_speed"))
     add_child(race)
@@ -512,12 +669,15 @@ func _new_page(menu: bool = false) -> void:
     add_child(_screen_root)
     var background := TextureRect.new()
     background.name = "MenuBackground"
-    background.texture = load("res://assets/backgrounds/menu_table.png" if menu else "res://assets/backgrounds/menu_table_shared.png")
+    var background_path := "res://assets/backgrounds/menu_table.png" if menu else "res://assets/backgrounds/menu_table_shared.png"
+    if _active_page == "singleplayer":
+        background_path = "res://assets/backgrounds/garage_shelves.png"
+    background.texture = load(background_path)
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     background.stretch_mode = TextureRect.STRETCH_SCALE
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     _screen_root.add_child(background)
-    if not menu:
+    if not menu and _active_page != "singleplayer":
         var tint := ColorRect.new()
         tint.color = Color(0.035, 0.045, 0.055, 0.55)
         tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

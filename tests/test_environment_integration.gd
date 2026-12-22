@@ -60,10 +60,10 @@ func _run() -> void:
     await process_frame
 
     var pool = RaceScene.instantiate()
-    pool.configure(1, 20261227, 6, "sports_car")
+    pool.configure(1, 20261227, 6, "racecar", ["billiards"])
     root.add_child(pool)
     await process_frame
-    if not _check(pool.map_id == "billiards" and pool.pockets.size() == 6, "sports car should open the six-pocket billiards map"):
+    if not _check(pool.map_id == "billiards" and pool.pockets.size() == 6, "the voted billiards map should work with a retained vehicle"):
         return
     pool.cars[0].sim.speed = 220.0
     pool.cars[0].sim.position = pool.pockets[0].position

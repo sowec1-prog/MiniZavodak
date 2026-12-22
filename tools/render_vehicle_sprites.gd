@@ -7,16 +7,12 @@ const PAINT := {
 	"pickup": Color("#317bb4"),
 	"taxi": Color("#e9bd31"),
 	"offroader": Color("#4e8d4b"),
-	"sports_car": Color("#854ac4"),
-	"van": Color("#e97832"),
 }
 const SHAPES := {
 	"racecar": [Vector2(-5.1, 0), Vector2(-4.5, -1.95), Vector2(-2.8, -2.35), Vector2(-0.2, -2.2), Vector2(2.3, -1.72), Vector2(4.2, -1.22), Vector2(5.0, -0.62), Vector2(5.15, 0), Vector2(5.0, 0.62), Vector2(4.2, 1.22), Vector2(2.3, 1.72), Vector2(-0.2, 2.2), Vector2(-2.8, 2.35), Vector2(-4.5, 1.95)],
 	"pickup": [Vector2(-5.0, 0), Vector2(-4.7, -1.8), Vector2(-3.7, -2.25), Vector2(-0.8, -2.2), Vector2(0.4, -1.8), Vector2(3.2, -1.72), Vector2(4.5, -1.35), Vector2(5.0, -0.75), Vector2(5.05, 0), Vector2(5.0, 0.75), Vector2(4.5, 1.35), Vector2(3.2, 1.72), Vector2(0.4, 1.8), Vector2(-0.8, 2.2), Vector2(-3.7, 2.25), Vector2(-4.7, 1.8)],
 	"taxi": [Vector2(-4.9, 0), Vector2(-4.5, -1.6), Vector2(-3.5, -2.0), Vector2(-1.6, -2.12), Vector2(1.7, -2.0), Vector2(3.5, -1.65), Vector2(4.6, -1.2), Vector2(5.0, -0.5), Vector2(5.0, 0.5), Vector2(4.6, 1.2), Vector2(3.5, 1.65), Vector2(1.7, 2.0), Vector2(-1.6, 2.12), Vector2(-3.5, 2.0), Vector2(-4.5, 1.6)],
 	"offroader": [Vector2(-4.7, 0), Vector2(-4.45, -1.8), Vector2(-3.7, -2.2), Vector2(-2.6, -2.3), Vector2(2.5, -2.3), Vector2(3.8, -2.05), Vector2(4.65, -1.35), Vector2(4.9, 0), Vector2(4.65, 1.35), Vector2(3.8, 2.05), Vector2(2.5, 2.3), Vector2(-2.6, 2.3), Vector2(-3.7, 2.2), Vector2(-4.45, 1.8)],
-	"sports_car": [Vector2(-5.15, 0), Vector2(-4.45, -1.45), Vector2(-2.8, -2.0), Vector2(-0.8, -2.05), Vector2(1.4, -1.65), Vector2(3.3, -1.25), Vector2(4.6, -0.9), Vector2(5.2, -0.42), Vector2(5.2, 0.42), Vector2(4.6, 0.9), Vector2(3.3, 1.25), Vector2(1.4, 1.65), Vector2(-0.8, 2.05), Vector2(-2.8, 2.0), Vector2(-4.45, 1.45)],
-	"van": [Vector2(-5.1, 0), Vector2(-4.8, -1.6), Vector2(-4.15, -2.0), Vector2(2.7, -2.0), Vector2(4.1, -1.7), Vector2(4.8, -1.1), Vector2(5.05, -0.55), Vector2(5.05, 0.55), Vector2(4.8, 1.1), Vector2(4.1, 1.7), Vector2(2.7, 2.0), Vector2(-4.15, 2.0), Vector2(-4.8, 1.6)],
 }
 
 func _initialize() -> void:
@@ -39,7 +35,7 @@ func _render_all() -> void:
 	_build_boat(boat_scene)
 	await _capture(boat_viewport, "boat")
 	boat_viewport.queue_free()
-	print("RENDERED: six glossy 3D die-cast car sprites and one motorboat at 768x432")
+	print("RENDERED: four glossy 3D die-cast car sprites and one motorboat at 768x432")
 	quit(0)
 
 func _create_viewport() -> SubViewport:
@@ -237,13 +233,13 @@ func _add_shadow(parent: Node3D, length: float, width: float) -> void:
 	var shadow := _add_sphere(parent, Vector3(length * 0.53, 0.045, width * 0.60), Vector3(-0.1, 0.08, 0), shadow_material, "SoftContactShadow")
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func _add_wheels(parent: Node3D, offroad: bool, long_van: bool = false) -> void:
+func _add_wheels(parent: Node3D, offroad: bool) -> void:
 	var rubber := _material(Color("#171b1e"), 0.0, 0.52)
 	var rim := _material(Color("#b9c3c4"), 0.82, 0.2)
 	var spoke := _material(Color("#edf2ea"), 0.7, 0.19)
 	var radius := 0.66 if offroad else 0.5
 	var width := 0.48 if offroad else 0.40
-	var rear_x := -3.45 if not long_van else -3.75
+	var rear_x := -3.45
 	var front_x := 3.28
 	var side_z := 2.35 if offroad else 2.06
 	for x in [rear_x, front_x]:
@@ -321,11 +317,10 @@ func _build_car(parent: Node3D, vehicle_id: String) -> void:
 	for point in SHAPES[vehicle_id]:
 		shape.append(point)
 	var offroad := vehicle_id == "offroader"
-	var long_van := vehicle_id == "van"
-	_add_shadow(parent, 10.8 if long_van else 10.2, 5.2)
+	_add_shadow(parent, 10.2, 5.2)
 	_add_box(parent, Vector3(9.2, 0.45, 3.5), Vector3(-0.1, 0.45, 0), _material(Color("#242a2e"), 0.12, 0.38), "DarkUndercarriage")
 	_add_extruded_body(parent, shape, color)
-	_add_wheels(parent, offroad, long_van)
+	_add_wheels(parent, offroad)
 	# Model-specific structures are separate raised meshes with their own reflections.
 	var roof_center := 0.2
 	var roof_length := 4.0
@@ -353,18 +348,8 @@ func _build_car(parent: Node3D, vehicle_id: String) -> void:
 		roof_center = 0.0
 		roof_length = 4.25
 		roof_width = 3.55
-	elif vehicle_id == "sports_car":
-		roof_center = 0.25
-		roof_length = 3.25
-		roof_width = 2.9
-		windshield_x = 3.4
-	elif vehicle_id == "van":
-		roof_center = -0.35
-		roof_length = 5.45
-		roof_width = 3.45
-		windshield_x = 3.65
 	_add_roof(parent, color, roof_center, roof_length, roof_width)
-	_add_windshield(parent, windshield_x, 2.75 if offroad else 2.65, 1.65 if vehicle_id != "sports_car" else 1.45)
+	_add_windshield(parent, windshield_x, 2.75 if offroad else 2.65)
 	var hood_shape: Array[Vector2] = [Vector2(4.05, -1.05), Vector2(4.25, -1.28), Vector2(4.78, -0.82), Vector2(4.9, -0.42), Vector2(4.9, 0.42), Vector2(4.78, 0.82), Vector2(4.25, 1.28), Vector2(4.05, 1.05)]
 	_add_poly_surface(parent, hood_shape, 1.065, _material(color.lightened(0.08), 0.32, 0.17), "RaisedGlossHood")
 	_add_box(parent, Vector3(0.68, 0.03, 0.055), Vector3(4.45, 1.09, 0), _material(color.lightened(0.31), 0.22, 0.14), "HoodCenterHighlight")
@@ -413,16 +398,6 @@ func _build_car(parent: Node3D, vehicle_id: String) -> void:
 		_add_cylinder(parent, 0.74, 0.36, Vector3(-4.0, 1.54, 0), _material(Color("#171b1e"), 0.05, 0.45), "RearMountedSpareTire")
 		_add_cylinder(parent, 0.39, 0.08, Vector3(-4.0, 1.77, 0), _material(Color("#9fa9a9"), 0.72, 0.2), "SpareWheelRim")
 		_add_box(parent, Vector3(0.38, 0.28, 4.45), Vector3(4.95, 0.78, 0), _material(Color("#66716e"), 0.55, 0.2), "OffroadBullBar")
-	elif vehicle_id == "sports_car":
-		for side in [-1.0, 1.0]:
-			_add_box(parent, Vector3(1.6, 0.10, 0.20), Vector3(0.95, 1.08, side * 1.73), _material(Color("#322d3b"), 0.35, 0.2), "SportsCarSideIntake")
-		_add_box(parent, Vector3(0.36, 0.24, 4.15), Vector3(-4.65, 1.18, 0), _material(Color("#24272e"), 0.55, 0.18), "SportsRearDiffuser")
-	elif vehicle_id == "van":
-		# Long painted cargo roof with raised ribs and a sliding-door track.
-		for z in [-1.3, 1.3]:
-			_add_box(parent, Vector3(5.1, 0.10, 0.075), Vector3(-0.45, 1.36, z), _material(color.lightened(0.2), 0.25, 0.25), "VanRoofRib")
-		_add_box(parent, Vector3(4.1, 0.07, 0.06), Vector3(-0.75, 1.09, 1.99), trim, "VanSlidingDoorTrack")
-
 func _build_boat(parent: Node3D) -> void:
 	_add_shadow(parent, 10.9, 5.8)
 	var hull: Array[Vector2] = [Vector2(-4.9, -1.65), Vector2(-4.1, -2.3), Vector2(-2.7, -2.65), Vector2(-0.2, -2.7), Vector2(2.2, -2.3), Vector2(4.0, -1.55), Vector2(5.55, 0), Vector2(4.0, 1.55), Vector2(2.2, 2.3), Vector2(-0.2, 2.7), Vector2(-2.7, 2.65), Vector2(-4.1, 2.3), Vector2(-4.9, 1.65)]

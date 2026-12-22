@@ -1,7 +1,7 @@
 extends RefCounted
 class_name VehicleCatalog
 
-const IDS := ["racecar", "pickup", "taxi", "offroader", "sports_car", "van", "boat"]
+const IDS := ["racecar", "pickup", "taxi", "offroader", "boat"]
 const SPECS := {
     "racecar": {
         "name": "Závodák", "map": "kitchen", "color": Color("#e34843"),
@@ -18,14 +18,6 @@ const SPECS := {
     "offroader": {
         "name": "Teréňák", "map": "garden", "color": Color("#4d985b"),
         "max_speed": 365.0, "acceleration": 510.0, "handling": 2.05, "mass": 1430.0,
-    },
-    "sports_car": {
-        "name": "Sporťák", "map": "billiards", "color": Color("#8656cf"),
-        "max_speed": 505.0, "acceleration": 560.0, "handling": 2.72, "mass": 1030.0,
-    },
-    "van": {
-        "name": "Dodávka", "map": "garden", "color": Color("#e47b32"),
-        "max_speed": 325.0, "acceleration": 365.0, "handling": 1.48, "mass": 1670.0,
     },
     "boat": {
         "name": "Člun", "map": "bath", "color": Color("#4a9cd4"),

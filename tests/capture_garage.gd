@@ -28,11 +28,12 @@ func _capture() -> void:
         {"name": "workshop", "vehicle": "pickup"},
         {"name": "garden", "vehicle": "offroader"},
         {"name": "bath", "vehicle": "boat"},
-        {"name": "billiards", "vehicle": "sports_car"},
+        {"name": "billiards", "vehicle": "racecar", "votes": ["billiards"]},
     ]
     for index in range(map_setups.size()):
         var setup: Dictionary = map_setups[index]
-        main._start_race(3, 6, str(setup.vehicle), [], 735910 + index)
+        var votes: Array = setup.get("votes", [])
+        main._start_race(3, 6, str(setup.vehicle), votes, 735910 + index)
         main._current_race.set_physics_process(false)
         await create_timer(0.9).timeout
         var race = main._current_race

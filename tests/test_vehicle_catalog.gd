@@ -11,12 +11,17 @@ func _initialize() -> void:
         "pickup": "workshop",
         "taxi": "kitchen",
         "offroader": "garden",
-        "sports_car": "billiards",
-        "van": "garden",
         "boat": "bath",
     }
     var ids: Array = VehicleCatalog.ids()
-    assert(ids.size() == 7, "all seven vehicle types should be available")
+    if ids != ["racecar", "pickup", "taxi", "offroader", "boat"]:
+        printerr("FAIL: only the five retained vehicles should be available; got %s" % [ids])
+        quit(1)
+        return
+    if ids.has("sports_car") or ids.has("van"):
+        printerr("FAIL: sports car and van must be removed from the roster")
+        quit(1)
+        return
     assert(RaceCar.SPRITE_SIZE.x >= 80.0 and RaceCar.SPRITE_SIZE.y >= 54.0, "top-down vehicle art should render at a clearly visible size")
     var speeds: Array = []
     var common_sprite_size := Vector2i.ZERO
@@ -51,5 +56,5 @@ func _initialize() -> void:
     boat.advance(0.1, 0.0, 0.0, 1.0, false, true)
     assert(boat.heading > 0.0 and boat.heading < 0.2, "boat should steer with low lateral grip on water")
 
-    print("PASS: seven vehicle specs, map assignment, seeded majority vote, and boat water handling")
+    print("PASS: five vehicle specs, map assignment, seeded majority vote, and boat water handling")
     quit()

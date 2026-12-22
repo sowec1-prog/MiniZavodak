@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cubgdk4ff0am2"
-path="res://.godot/imported/garage-van.png-20a7dadd5bfe33f2c9589cb76e5946fe.ctex"
+uid="uid://dnehlnjudsdgd"
+path="res://.godot/imported/boat.png-9d17b093842f3190043492d7bdc2a93c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://screenshots/garage-van.png"
-dest_files=["res://.godot/imported/garage-van.png-20a7dadd5bfe33f2c9589cb76e5946fe.ctex"]
+source_file="res://assets/vehicles/paint_masks/boat.png"
+dest_files=["res://.godot/imported/boat.png-9d17b093842f3190043492d7bdc2a93c.ctex"]
 
 [params]
 

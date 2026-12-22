@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://k2wp8boiupee"
-path="res://.godot/imported/van.png-ef63210e911064cebf71bbacdb9055e6.ctex"
+uid="uid://djwmey38hkgwm"
+path="res://.godot/imported/boat.webp-5ba5885a619ea0f853052150d5b3e6c2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vehicles/van.png"
-dest_files=["res://.godot/imported/van.png-ef63210e911064cebf71bbacdb9055e6.ctex"]
+source_file="res://assets/vehicles/source/boat.webp"
+dest_files=["res://.godot/imported/boat.webp-5ba5885a619ea0f853052150d5b3e6c2.ctex"]
 
 [params]
 

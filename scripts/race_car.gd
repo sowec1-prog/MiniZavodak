@@ -3,6 +3,7 @@ class_name RaceCar
 
 const VehicleSimulation = preload("res://scripts/vehicle_simulation.gd")
 const VehicleCatalog = preload("res://scripts/vehicle_catalog.gd")
+const VehiclePaintShader = preload("res://shaders/vehicle_paint.gdshader")
 const SPRITE_SIZE := Vector2(112.0, 63.0)
 
 var sim = VehicleSimulation.new()
@@ -14,31 +15,49 @@ var display_name: String = "Závodák"
 var is_human: bool = false
 var ai_skill: float = 1.0
 var vehicle_texture: Texture2D
+var _paint_material: ShaderMaterial
 
-func configure(start_position: Vector2, start_heading: float, p_vehicle_id: String, label: String, human: bool = false, skill: float = 1.0, custom_spec: Dictionary = {}) -> void:
+func configure(start_position: Vector2, start_heading: float, p_vehicle_id: String, label: String, human: bool = false, skill: float = 1.0, custom_spec: Dictionary = {}, custom_paint_color: Color = Color(0.0, 0.0, 0.0, 0.0)) -> void:
     vehicle_id = p_vehicle_id
     vehicle_texture = load("res://assets/vehicles/%s.png" % vehicle_id) as Texture2D
+    vehicle_spec = custom_spec.duplicate(true) if not custom_spec.is_empty() else VehicleCatalog.get_spec(vehicle_id)
+    paint = vehicle_spec.get("color", Color("#e34843"))
+    if custom_paint_color.a > 0.5:
+        paint = custom_paint_color
+    accent = paint.lightened(0.42)
     if vehicle_texture != null:
-        var sprite := Sprite2D.new()
-        sprite.name = "VehicleSprite"
+        var sprite := get_node_or_null("VehicleSprite") as Sprite2D
+        if sprite == null:
+            sprite = Sprite2D.new()
+            sprite.name = "VehicleSprite"
+            add_child(sprite)
         sprite.texture = vehicle_texture
         sprite.scale = Vector2(SPRITE_SIZE.x / vehicle_texture.get_width(), SPRITE_SIZE.y / vehicle_texture.get_height())
         sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-        add_child(sprite)
-    vehicle_spec = custom_spec.duplicate(true) if not custom_spec.is_empty() else VehicleCatalog.get_spec(vehicle_id)
+        var paint_mask := load("res://assets/vehicles/paint_masks/%s.png" % vehicle_id) as Texture2D
+        _paint_material = ShaderMaterial.new()
+        _paint_material.shader = VehiclePaintShader
+        _paint_material.set_shader_parameter("paint_mask", paint_mask)
+        _paint_material.set_shader_parameter("paint_color", paint)
+        sprite.material = _paint_material
     sim = VehicleSimulation.new()
     sim.apply_spec(vehicle_spec)
     sim.max_speed *= skill
     sim.acceleration *= skill
     sim.position = start_position
     sim.heading = start_heading
-    paint = vehicle_spec.get("color", Color("#e34843"))
-    accent = paint.lightened(0.42)
     display_name = label
     is_human = human
     ai_skill = skill
     position = start_position
     rotation = start_heading
+    queue_redraw()
+
+func set_paint_color(color: Color) -> void:
+    paint = color
+    accent = paint.lightened(0.42)
+    if is_instance_valid(_paint_material):
+        _paint_material.set_shader_parameter("paint_color", paint)
     queue_redraw()
 
 func drive_player(delta: float, offroad: bool, slippery: bool = false) -> void:
@@ -102,10 +121,6 @@ func _body_shape() -> PackedVector2Array:
             return PackedVector2Array([Vector2(17, 0), Vector2(13, -9), Vector2(7, -11), Vector2(-9, -11), Vector2(-16, -8), Vector2(-18, -4), Vector2(-18, 4), Vector2(-16, 8), Vector2(-9, 11), Vector2(7, 11), Vector2(13, 9)])
         "offroader":
             return PackedVector2Array([Vector2(16, 0), Vector2(14, -9), Vector2(9, -12), Vector2(-11, -12), Vector2(-17, -8), Vector2(-18, 8), Vector2(-11, 12), Vector2(9, 12), Vector2(14, 9)])
-        "van":
-            return PackedVector2Array([Vector2(16, 0), Vector2(13, -9), Vector2(8, -11), Vector2(-12, -11), Vector2(-16, -8), Vector2(-16, 8), Vector2(-12, 11), Vector2(8, 11), Vector2(13, 9)])
-        "sports_car":
-            return PackedVector2Array([Vector2(20, 0), Vector2(13, -7), Vector2(4, -10), Vector2(-12, -9), Vector2(-18, -5), Vector2(-18, 5), Vector2(-12, 9), Vector2(4, 10), Vector2(13, 7)])
         _:
             return PackedVector2Array([Vector2(20, 0), Vector2(14, -8), Vector2(6, -11), Vector2(-10, -10), Vector2(-17, -6), Vector2(-18, 0), Vector2(-17, 6), Vector2(-10, 10), Vector2(6, 11), Vector2(14, 8)])
 

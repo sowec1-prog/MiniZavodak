@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://df0ktum02csns"
-path="res://.godot/imported/sports_car.png-6d4efc78096d65bc9335b82eff32b69b.ctex"
+uid="uid://co76yt2grdglx"
+path="res://.godot/imported/garage_shelves.png-9676504a18f18b912d5654a52ed16ec5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vehicles/sports_car.png"
-dest_files=["res://.godot/imported/sports_car.png-6d4efc78096d65bc9335b82eff32b69b.ctex"]
+source_file="res://assets/backgrounds/garage_shelves.png"
+dest_files=["res://.godot/imported/garage_shelves.png-9676504a18f18b912d5654a52ed16ec5.ctex"]
 
 [params]
 
