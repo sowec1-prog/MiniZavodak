@@ -1,5 +1,20 @@
 # Mini závoďák — předávka
 
+## Aktuální dodávka: první mapa kuchyně / jídelna
+
+- Mapa `kitchen` má svět **4000×2400**, snídaňový stůl a kamennou linku s dřezem a čtyřplotýnkovým sporákem. Dva dřevěné přejezdy vedou na linku a zpět.
+- Trať je uzavřený 18bodový křídový okruh přímo na povrchu, bez asfaltu či šedého oválu. Délka přes 7500 herních px; kamera sleduje hráče při původním zoomu 1,45.
+- Seed mění bezpečné body okruhu, rekvizity a 0–2 odbočky; některé jsou slepé. Zkratky nepřeskakují přejezdy.
+- Kolizní předměty zpomalují, mléko snižuje přilnavost. Pád přes okraj/prkno nebo do dřezu vrací na poslední validovaný checkpoint, zastaví auto na 1 s a přidá **3 s** penalizace, bez udělení kola.
+- Arila a Odkaz jsou malé fyzické knihy v trase; Dokonalá káva je štítek na kolizním sáčku, nikoli billboard. Kuchyňské sprity rekvizit se nyní vejdou celé do obdélníku místo oříznutého texture tile.
+- Menu a garáž byly při této etapě chráněny porovnáním SHA-256 před/po: žádná změna oproti stavu při zadání. Dřívější hotové srovnání poliček je pouze uložené v samostatném předchozím commitu `1cc65d8`.
+- **22/22 testů PASS** (18 Godot, 4 Python). Geometrie prověřena na 128 seedech; runtime test má 89 kontrol. Průjezdový test dokončí celé kolo běžnou fyzikou hráče a přes obě prkna, bez teleportování.
+- `tests/capture_kitchen.gd` zachycuje skutečnou scénu ve čtyřech připravených herních stavech, s normální hráčovou kamerou a beze změny zoomu: `screenshots/kitchen-start.png`, `kitchen-crossing.png`, `kitchen-counter.png`, `kitchen-stove.png`. Vše **1280×720**, vizuálně zkontrolováno.
+- Windows EXE i instalátor znovu sestaveny. Skutečné `hraj.exe` bylo spuštěno a přes normální menu/garáž otevřelo novou kuchyň; viditelné okno ověřeno. Nová instalace/odinstalace nebyla prováděna.
+- Publikaci zdrojů a nahrazení existujícího Release `v1.0.0` zaznamenat po vzdáleném read-backu.
+
+## Historie před kuchyňskou mapou — níže uvedené velikosti a testové počty jsou starší
+
 ## Aktuální dodávka: kuchyňské menu a poličková garáž (22. 12. 2026)
 
 - Dodaná pozadí `assets/backgrounds/menu_table.png` a `garage_shelves.png`, bez zapečených textů. Menu má samostatná tlačítka vlevo; ostatní stránky si ponechaly sdílené pozadí.

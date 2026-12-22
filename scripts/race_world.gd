@@ -14,6 +14,8 @@ const GameLocalizationScript = preload("res://scripts/game_localization.gd")
 const COURSE_HALF_WIDTH := 94.0
 const CHECKPOINT_RADIUS := 66.0
 const WORLD_SIZE := Vector2(2000.0, 1400.0)
+var world_size: Vector2 = WORLD_SIZE
+var kitchen_layout: Dictionary = {}
 var lap_goal: int = 3
 var field_size: int = 6
 var seed_value: int = 0
@@ -32,6 +34,8 @@ var surface_hazards: Array = []
 var pockets: Array = []
 var _ad_textures: Dictionary = {}
 var _surface_textures: Dictionary = {}
+var _kitchen_counter_texture: Texture2D
+var _kitchen_floor_texture: Texture2D
 var _prop_textures: Dictionary = {}
 var cars: Array = []
 var progress: Array = []
@@ -48,6 +52,11 @@ var _trail_marks: Array = []
 var _trail_timers: Array = []
 var _collision_cooldowns: Array = []
 var _active_shortcut_targets: Array = []
+var recovery_timers: Array = []
+var fall_counts: Array = []
+var fall_penalties: Array = []
+const FALL_PENALTY := 3.0
+const FALL_RECOVERY := 1.0
 
 func configure(p_lap_goal: int, p_seed: int, p_field_size: int = 6, p_player_vehicle_id: String = "racecar", p_map_votes: Array = [], p_language: String = "cz", p_player_paint_color: Color = Color(0.0, 0.0, 0.0, 0.0)) -> void:
     lap_goal = p_lap_goal
@@ -69,6 +78,8 @@ func _ready() -> void:
     if map_id == "bath":
         player_vehicle_id = "boat"
     var layout: Dictionary = RaceRules.generate_layout(map_id, seed_value)
+    kitchen_layout = layout if map_id == "kitchen" else {}
+    world_size = layout.get("world_size", WORLD_SIZE)
     track = layout.route
     shortcuts = layout.shortcuts
     props = layout.props
@@ -92,6 +103,10 @@ func _physics_process(delta: float) -> void:
     for i in range(cars.size()):
         var car = cars[i]
         var state = progress[i]
+        if map_id == "kitchen" and float(recovery_timers[i]) > 0.0:
+            recovery_timers[i] = maxf(0.0, float(recovery_timers[i]) - dt)
+            car.sim.speed = 0.0
+            continue
         var offroad := _is_offroad(car.sim.position)
         var slippery := _is_slippery(car.sim.position)
         var turn_before: float = car.sim.heading
@@ -102,6 +117,8 @@ func _physics_process(delta: float) -> void:
         _collision_cooldowns[i] = maxf(0.0, float(_collision_cooldowns[i]) - dt)
         _apply_whirlpool_force(i, dt)
         _resolve_pocket_trap(i)
+        if _resolve_surface_fall(i):
+            continue
         _resolve_obstacle_collision(i)
         var speed := absf(car.sim.speed)
         var turning := absf(wrapf(car.sim.heading - turn_before, -PI, PI))
@@ -152,13 +169,16 @@ func _spawn_field() -> void:
         _trail_timers.append(0.0)
         _collision_cooldowns.append(0.0)
         _active_shortcut_targets.append(-1)
+        recovery_timers.append(0.0)
+        fall_counts.append(0)
+        fall_penalties.append(0.0)
         if i == 0:
             var camera := Camera2D.new()
             camera.zoom = Vector2(1.45, 1.45)
             camera.limit_left = 0
             camera.limit_top = 0
-            camera.limit_right = int(WORLD_SIZE.x)
-            camera.limit_bottom = int(WORLD_SIZE.y)
+            camera.limit_right = int(world_size.x)
+            camera.limit_bottom = int(world_size.y)
             camera.position_smoothing_enabled = true
             camera.position_smoothing_speed = 7.0
             car.add_child(camera)
@@ -176,6 +196,8 @@ func _npc_vehicle_id(slot: int) -> String:
     return str(choices[(slot - 1) % choices.size()])
 
 func _check_checkpoint(car_index: int) -> void:
+    if map_id == "kitchen" and float(recovery_timers[car_index]) > 0.0:
+        return
     var state = progress[car_index]
     if state.finished:
         return
@@ -219,6 +241,11 @@ func _load_surface_textures() -> void:
     _surface_textures = {}
     for surface in ["kitchen", "workshop", "garden", "bath", "billiards"]:
         _surface_textures[surface] = load("res://assets/backgrounds/surface_%s.png" % surface) as Texture2D
+    if map_id == "kitchen":
+        if ResourceLoader.exists("res://assets/backgrounds/kitchen_counter.png"):
+            _kitchen_counter_texture = load("res://assets/backgrounds/kitchen_counter.png") as Texture2D
+        if ResourceLoader.exists("res://assets/backgrounds/kitchen_floor.png"):
+            _kitchen_floor_texture = load("res://assets/backgrounds/kitchen_floor.png") as Texture2D
 
 func _load_prop_textures() -> void:
     _prop_textures = {}
@@ -227,6 +254,46 @@ func _load_prop_textures() -> void:
     for number in range(1, 16):
         var key := "pool_ball_%02d" % number
         _prop_textures[key] = load("res://assets/props/%s.png" % key) as Texture2D
+
+func _is_supported_area(point: Vector2) -> bool:
+    if map_id != "kitchen":
+        return true
+    for fixture in kitchen_layout.get("fixtures", []):
+        if str(fixture.kind) == "sink" and fixture.rect.has_point(point):
+            return false
+    for area in kitchen_layout.get("surfaces", []) + kitchen_layout.get("bridges", []):
+        if area.rect.has_point(point):
+            return true
+    return false
+
+func _resolve_surface_fall(car_index: int) -> bool:
+    if map_id != "kitchen" or car_index < 0 or car_index >= cars.size():
+        return false
+    if float(recovery_timers[car_index]) > 0.0:
+        return false
+    var car = cars[car_index]
+    if _is_supported_area(car.sim.position):
+        return false
+    var state = progress[car_index]
+    var safe_index: int = posmod(state.next_checkpoint - 1, track.size())
+    var tangent := (track[(safe_index + 1) % track.size()] - track[safe_index]).normalized()
+    var safe_position: Vector2 = track[safe_index]
+    # CP0 is the implicit initial safe point, not permission to award the start.
+    if safe_index == 0 and state.laps_completed == 0:
+        safe_position -= tangent * (CHECKPOINT_RADIUS + 35.0)
+    car.sim.position = safe_position
+    car.sim.heading = tangent.angle()
+    car.sim.speed = 0.0
+    car._sync_transform()
+    recovery_timers[car_index] = FALL_RECOVERY
+    fall_counts[car_index] = int(fall_counts[car_index]) + 1
+    fall_penalties[car_index] = float(fall_penalties[car_index]) + FALL_PENALTY
+    _active_shortcut_targets[car_index] = -1
+    if car_index == 0:
+        _race_time += FALL_PENALTY
+        _update_hud()
+    queue_redraw()
+    return true
 
 func _is_offroad(point: Vector2) -> bool:
     var nearest := _distance_to_closed_route(point, track)
@@ -292,9 +359,31 @@ func _resolve_pocket_trap(car_index: int) -> bool:
     return false
 
 func _resolve_obstacle_collision(car_index: int) -> bool:
-    if car_index < 0 or car_index >= cars.size() or float(_collision_cooldowns[car_index]) > 0.0:
+    if car_index < 0 or car_index >= cars.size():
         return false
     var car = cars[car_index]
+    if map_id == "kitchen":
+        for fixture in kitchen_layout.get("fixtures", []):
+            if str(fixture.kind) != "stove":
+                continue
+            var solid: Rect2 = fixture.rect.grow(22.0)
+            if not solid.has_point(car.sim.position):
+                continue
+            if float(_collision_cooldowns[car_index]) <= 0.0:
+                car.sim.apply_obstacle_hit(0.56)
+            var point: Vector2 = car.sim.position
+            var exits := [Vector2(solid.position.x - 1.0, point.y), Vector2(solid.end.x + 1.0, point.y), Vector2(point.x, solid.position.y - 1.0), Vector2(point.x, solid.end.y + 1.0)]
+            var closest: Vector2 = exits[0]
+            for exit_point in exits:
+                if point.distance_squared_to(exit_point) < point.distance_squared_to(closest):
+                    closest = exit_point
+            car.sim.position = closest
+            car._sync_transform()
+            if float(_collision_cooldowns[car_index]) <= 0.0:
+                _collision_cooldowns[car_index] = 0.75
+            return true
+    if float(_collision_cooldowns[car_index]) > 0.0:
+        return false
     for obstacle in obstacles:
         var radius := float(obstacle.radius) + 22.0
         if car.sim.position.distance_to(obstacle.position) <= radius:
@@ -347,6 +436,11 @@ func _draw_trail_marks() -> void:
                 draw_line(point, tail, Color(0.69, 0.92, 0.98, 0.20 * fade), 5.0, true)
 
 func _build_render_track() -> void:
+    if map_id == "kitchen":
+        _render_track = track.duplicate()
+        if not track.is_empty():
+            _render_track.append(track[0])
+        return
     var curve := Curve2D.new()
     for i in range(track.size()):
         var previous: Vector2 = track[(i - 1 + track.size()) % track.size()]
@@ -451,6 +545,8 @@ func _update_hud() -> void:
     var minutes := int(_race_time / 60.0)
     var seconds := int(_race_time) % 60
     _time_label.text = "%02d:%02d   •   " % [minutes, seconds] + (_localization.get_text("race.seed", language) % (seed_value % 10000))
+    if map_id == "kitchen" and not fall_penalties.is_empty() and float(fall_penalties[0]) > 0.0:
+        _time_label.text += "   +%ds" % int(fall_penalties[0])
 
 func _player_place() -> int:
     var player_score := _race_score(progress[0])
@@ -476,8 +572,13 @@ func _draw() -> void:
             _draw_billiards_background()
         _:
             _draw_kitchen_background()
-    _draw_generated_props()
-    _draw_route_guides()
+    if map_id == "kitchen":
+        _draw_route_guides()
+        _draw_kitchen_fixtures()
+        _draw_generated_props()
+    else:
+        _draw_generated_props()
+        _draw_route_guides()
     _draw_shortcuts()
     _draw_trail_marks()
     var title_color := Color("#dff6fb") if map_id == "bath" else Color("#3d2920")
@@ -486,6 +587,9 @@ func _draw() -> void:
 
 func _draw_route_guides() -> void:
     if track.size() < 3 or _render_track.size() < 3:
+        return
+    if map_id == "kitchen":
+        _draw_kitchen_chalk()
         return
     var edge_color := Color("#e8c575")
     var arrow_color := Color(0.98, 0.92, 0.70, 0.62)
@@ -615,7 +719,11 @@ func _draw_generated_prop(prop: Dictionary) -> void:
     var prop_texture: Texture2D = _prop_textures.get(_prop_sprite_key(prop)) as Texture2D
     if prop_texture != null:
         var sprite_size := _prop_draw_size(kind, radius)
-        draw_texture_rect(prop_texture, Rect2(-sprite_size * 0.5, sprite_size), true)
+        draw_texture_rect(prop_texture, Rect2(-sprite_size * 0.5, sprite_size), map_id != "kitchen")
+        if map_id == "kitchen" and kind == "coffee_bag" and str(prop.get("asset_slot", "")) == "dokonalakava":
+            var label_texture: Texture2D = _ad_textures.get("dokonalakava")
+            if label_texture != null:
+                draw_texture_rect(label_texture, Rect2(-radius * 0.8, -radius * (32.0 / 70.0), radius * 1.6, radius * (64.0 / 70.0)), false)
         return
     var texture: Texture2D = _ad_textures.get(str(prop.get("asset_slot", "")))
     match kind:
@@ -799,13 +907,134 @@ func _draw_regular_polygon(center: Vector2, radius: float, sides: int, fill: Col
     polygon.append(polygon[0])
     draw_polyline(polygon, outline, 2.0, true)
 
+func _kitchen_chalk_edges() -> Array:
+    var edges: Array = []
+    for side in [-1.0, 1.0]:
+        var edge := PackedVector2Array()
+        for i in range(track.size()):
+            var incoming := (track[i] - track[posmod(i - 1, track.size())]).normalized()
+            var outgoing := (track[(i + 1) % track.size()] - track[i]).normalized()
+            var n1 := Vector2(-incoming.y, incoming.x)
+            var n2 := Vector2(-outgoing.y, outgoing.x)
+            var bisector := (n1 + n2).normalized()
+            var miter := COURSE_HALF_WIDTH * 0.88 / maxf(0.45, bisector.dot(n2))
+            edge.append(track[i] + bisector * miter * side)
+        if not edge.is_empty():
+            edge.append(edge[0])
+        edges.append(edge)
+    return edges
+
+func _draw_kitchen_chalk() -> void:
+    # Connected mitered edges, with granular overlapping strokes, not a road fill.
+    for edge in _kitchen_chalk_edges():
+        draw_polyline(edge, Color(1.0, 0.98, 0.89, 0.19), 7.0, true)
+        draw_polyline(edge, Color(1.0, 0.99, 0.93, 0.88), 3.2, true)
+        for i in range(edge.size() - 1):
+            var a: Vector2 = edge[i]
+            var b: Vector2 = edge[i + 1]
+            var count := maxi(1, int(a.distance_to(b) / 8.0))
+            for grain in range(count):
+                var t := float(grain) / float(count)
+                var jitter := Vector2(sin(float(grain * 17 + i)), cos(float(grain * 13 + i))) * 1.6
+                draw_circle(a.lerp(b, t) + jitter, 0.7, Color(1.0, 0.99, 0.92, 0.52))
+    for i in range(track.size()):
+        var a: Vector2 = track[i]
+        var b: Vector2 = track[(i + 1) % track.size()]
+        var direction := (b - a).normalized()
+        var count := maxi(1, int(a.distance_to(b) / 190.0))
+        for arrow in range(count):
+            _draw_surface_arrow(a.lerp(b, (float(arrow) + 0.5) / float(count)), direction, Color(1.0, 0.99, 0.93, 0.73))
+    var tangent := (track[1] - track[0]).normalized()
+    var normal := Vector2(-tangent.y, tangent.x)
+    for row in range(2):
+        for tile in range(12):
+            var center := track[0] + normal * (-77.0 + float(tile) * 14.0) + tangent * (float(row) * 13.0 - 6.5)
+            _draw_aligned_tile(center, tangent, normal, 6.0, 6.2, Color(1.0, 0.99, 0.93, 0.94 if (tile + row) % 2 == 0 else 0.18))
+    draw_string(ThemeDB.fallback_font, track[0] + Vector2(-42, -112), "START / CÍL", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, Color("#fff9e8"))
+
 func _draw_kitchen_background() -> void:
-    draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#d9d3c7"), true)
-    draw_rect(Rect2(115, 100, 1710, 1235), Color("#51301f"), true)
-    draw_rect(Rect2(126, 111, 1688, 1213), Color("#e1ba83"), true)
-    _draw_surface_texture("kitchen", Rect2(136, 121, 1668, 1193))
-    draw_rect(Rect2(152, 137, 1636, 1160), Color(0.22, 0.12, 0.07, 0.0), false, 4.0)
-    _draw_kitchen_props()
+    draw_rect(Rect2(Vector2.ZERO, world_size), Color("#b9a78b"))
+    if _kitchen_floor_texture != null:
+        draw_texture_rect(_kitchen_floor_texture, Rect2(Vector2.ZERO, world_size), true)
+    else:
+        for x in range(0, int(world_size.x), 240):
+            for y in range(0, int(world_size.y), 240):
+                draw_rect(Rect2(x + 2, y + 2, 236, 236), Color("#cbbb9d") if (x + y) % 480 == 0 else Color("#bbae94"))
+    for surface in kitchen_layout.get("surfaces", []):
+        var rect: Rect2 = surface.rect
+        var table := str(surface.id) == "table"
+        for shadow in range(5, 0, -1):
+            draw_rect(Rect2(rect.position + Vector2(9, 15) * float(shadow) / 2.0, rect.size + Vector2(8, 12)), Color(0.08, 0.05, 0.03, 0.055))
+        draw_rect(Rect2(rect.position + Vector2(0, 22), rect.size), Color("#633b23") if table else Color("#403b33"))
+        draw_rect(rect.grow(6), Color("#775036") if table else Color("#d7c6a9"))
+        draw_rect(rect, Color("#ca9d65") if table else Color("#82725d"))
+        if table:
+            _draw_surface_texture("kitchen", rect)
+            for plank in range(1, 10):
+                var y := rect.position.y + rect.size.y * float(plank) / 10.0
+                draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), Color(0.20, 0.10, 0.04, 0.17), 2.0)
+                draw_line(Vector2(rect.position.x, y + 2), Vector2(rect.end.x, y + 2), Color(1.0, 0.88, 0.61, 0.16), 1.0)
+        elif _kitchen_counter_texture != null:
+            draw_texture_rect(_kitchen_counter_texture, rect, true)
+        else:
+            for speck in range(650):
+                var point := rect.position + Vector2(float((speck * 139) % int(rect.size.x)), float((speck * 281) % int(rect.size.y)))
+                draw_circle(point, 1.7, Color(0.94, 0.87, 0.72, 0.20))
+        draw_rect(rect, Color(1.0, 0.93, 0.78, 0.40), false, 3.0)
+    for bridge in kitchen_layout.get("bridges", []):
+        var rect: Rect2 = bridge.rect
+        draw_rect(Rect2(rect.position + Vector2(14, 28), rect.size + Vector2(0, 8)), Color(0.08, 0.05, 0.03, 0.38))
+        draw_rect(Rect2(rect.position + Vector2(0, 12), rect.size), Color("#674127"))
+        draw_rect(rect, Color("#be9157"))
+        for plank in range(4):
+            var y := rect.position.y + float(plank) * rect.size.y / 4.0
+            draw_rect(Rect2(rect.position.x + 1, y + 1, rect.size.x - 2, rect.size.y / 4.0 - 3), Color("#cba46b") if plank % 2 == 0 else Color("#b98b51"))
+            draw_line(Vector2(rect.position.x + 6, y + 5), Vector2(rect.end.x - 6, y + 5), Color("#ead09a"), 2.0)
+            for x in [rect.position.x + 18, rect.end.x - 18]:
+                draw_circle(Vector2(x, y + 25), 3.0, Color("#5b5140"))
+                draw_circle(Vector2(x - 0.8, y + 24), 1.1, Color("#d1c5a5"))
+        for x in [rect.position.x + 38, rect.end.x - 38]:
+            draw_rect(Rect2(x - 20, rect.position.y, 40, rect.size.y), Color(0.91, 0.77, 0.51, 0.36))
+            for rib in range(5):
+                draw_line(Vector2(x - 16 + rib * 8, rect.position.y + 3), Vector2(x - 16 + rib * 8, rect.end.y - 3), Color(0.35, 0.24, 0.14, 0.34), 2.0)
+
+func _draw_kitchen_fixtures() -> void:
+    for fixture in kitchen_layout.get("fixtures", []):
+        var rect: Rect2 = fixture.rect
+        if str(fixture.kind) == "sink":
+            draw_rect(rect.grow(12), Color("#333b3d"))
+            draw_rect(rect.grow(8), Color("#d3d9d5"))
+            draw_rect(rect, Color("#7f9093"))
+            draw_rect(rect.grow(-13), Color("#46585d"))
+            draw_rect(rect.grow(-28), Color("#253a41"))
+            draw_rect(rect.grow(-36), Color("#364e55"))
+            draw_line(rect.position + Vector2(20, 18), Vector2(rect.end.x - 20, rect.position.y + 18), Color("#e8eeea"), 5.0, true)
+            draw_line(rect.position + Vector2(22, 20), Vector2(rect.position.x + 22, rect.end.y - 20), Color("#b9cacb"), 4.0, true)
+            var drain := rect.get_center() + Vector2(85, 30)
+            draw_circle(drain, 23.0, Color("#9faca9"))
+            draw_circle(drain, 17.0, Color("#27343a"))
+            for hole in range(7):
+                draw_circle(drain + Vector2.RIGHT.rotated(float(hole) * TAU / 7.0) * 10.0, 2.0, Color("#9eaaa5"))
+            var faucet := Vector2(rect.get_center().x, rect.position.y - 16)
+            draw_circle(faucet + Vector2(4, 5), 22.0, Color(0.02, 0.04, 0.04, 0.35))
+            draw_circle(faucet, 20.0, Color("#aebdbb"))
+            draw_line(faucet, faucet + Vector2(0, 75), Color("#4a5b60"), 19.0, true)
+            draw_line(faucet - Vector2(3, 0), faucet + Vector2(-3, 75), Color("#dce4df"), 12.0, true)
+            draw_line(faucet + Vector2(-6, 2), faucet + Vector2(-6, 68), Color("#ffffff"), 3.0, true)
+            draw_circle(faucet + Vector2(-3, 75), 8.0, Color("#526a70"))
+        elif str(fixture.kind) == "stove":
+            draw_rect(Rect2(rect.position + Vector2(7, 11), rect.size), Color(0.03, 0.04, 0.04, 0.34))
+            draw_rect(rect.grow(5), Color("#b1b8b2"))
+            draw_rect(rect, Color("#263033"))
+            draw_rect(rect.grow(-7), Color("#182124"))
+            for burner in range(4):
+                var center := rect.position + Vector2(85 + (burner % 2) * 150, 73 + (burner / 2) * 125)
+                draw_circle(center, 46, Color("#090e10"))
+                for ring in range(3):
+                    draw_arc(center, 22.0 + ring * 9.0, 0, TAU, 48, Color("#576467"), 2.3, true)
+                draw_line(center + Vector2(-47, 0), center + Vector2(47, 0), Color("#939c97"), 5.0, true)
+                draw_line(center + Vector2(0, -47), center + Vector2(0, 47), Color("#939c97"), 5.0, true)
+                draw_circle(center, 18, Color("#303b3e"))
 
 func _draw_workshop_background() -> void:
     draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#49545a"), true)

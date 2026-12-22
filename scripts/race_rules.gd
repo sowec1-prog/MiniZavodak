@@ -1,6 +1,8 @@
 extends RefCounted
 class_name RaceRules
 
+const KitchenLayoutGenerator = preload("res://scripts/kitchen_layout.gd")
+
 const MAP_IDS := ["kitchen", "workshop", "garden", "bath", "billiards"]
 
 static func npcs_needed(human_count: int, field_size: int) -> int:
@@ -13,6 +15,8 @@ static func track_for_map(map_id: String, seed_value: int) -> PackedVector2Array
     return generate_layout(map_id, seed_value).route
 
 static func generate_layout(map_id: String, seed_value: int) -> Dictionary:
+    if map_id == "kitchen":
+        return KitchenLayoutGenerator.generate(seed_value)
     var rng := RandomNumberGenerator.new()
     rng.seed = seed_value + map_id.hash()
     var route := _generate_route(map_id, rng)

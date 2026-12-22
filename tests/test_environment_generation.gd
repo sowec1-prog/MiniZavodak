@@ -9,7 +9,7 @@ const REPLACEABLE_ART := [
 ]
 
 const REQUIRED_KINDS := {
-    "kitchen": ["plate", "mug", "cutlery", "crumbs", "milk_spill", "book", "billboard", "coffee_cup", "coffee_bag", "coffee_billboard"],
+    "kitchen": ["plate", "mug", "cutlery", "crumbs", "milk_spill", "book", "coffee_cup", "coffee_bag"],
     "bath": ["foam", "soap", "duck", "shampoo", "sponge_bridge", "whirlpool"],
     "workshop": ["wrench", "bolt", "nut", "oil_spill", "perimeter_board"],
     "garden": ["flower_pot", "watering_can", "hose", "stone", "grass", "flower"],
