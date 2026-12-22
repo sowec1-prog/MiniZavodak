@@ -11,6 +11,10 @@ const VehicleCatalog = preload("res://scripts/vehicle_catalog.gd")
 const VehiclePalette = preload("res://scripts/vehicle_palette.gd")
 const GameLocalizationScript = preload("res://scripts/game_localization.gd")
 
+const Contacts = preload("res://scripts/race_contacts.gd")
+var contact_events: Array = []
+var contact_count: int = 0
+
 const COURSE_HALF_WIDTH := 94.0
 const CHECKPOINT_RADIUS := 66.0
 const WORLD_SIZE := Vector2(2000.0, 1400.0)
@@ -36,6 +40,7 @@ var _ad_textures: Dictionary = {}
 var _surface_textures: Dictionary = {}
 var _kitchen_counter_texture: Texture2D
 var _kitchen_floor_texture: Texture2D
+var _kitchen_room_texture: Texture2D
 var _prop_textures: Dictionary = {}
 var cars: Array = []
 var progress: Array = []
@@ -98,6 +103,18 @@ func _physics_process(delta: float) -> void:
     if _paused or _race_finished:
         return
     var dt := minf(delta, 0.05)
+    contact_events.clear()
+    var travel_speed := 0.0
+    for car in cars:
+        travel_speed = maxf(travel_speed, maxf(absf(car.sim.speed), car.sim.max_speed) + car.sim.acceleration * dt)
+    # Four-pixel motion bound (and <=1/120s steering) prevents tunneling.
+    var steps := maxi(1, maxi(ceili(dt * 120.0), ceili(travel_speed * dt / 4.0)))
+    for step in range(steps):
+        _physics_step(dt / float(steps))
+        if _race_finished:
+            break
+
+func _physics_step(dt: float) -> void:
     _race_time += dt
     _race_clock += dt
     for i in range(cars.size()):
@@ -113,7 +130,7 @@ func _physics_process(delta: float) -> void:
         if i == 0:
             car.drive_player(dt, offroad, slippery)
         else:
-            car.drive_npc(dt, track[state.next_checkpoint], offroad, slippery)
+            car.drive_npc(dt, _driving_target(i), offroad, slippery)
         _collision_cooldowns[i] = maxf(0.0, float(_collision_cooldowns[i]) - dt)
         _apply_whirlpool_force(i, dt)
         _resolve_pocket_trap(i)
@@ -133,7 +150,18 @@ func _physics_process(delta: float) -> void:
         if not trail_kind.is_empty() and float(_trail_timers[i]) <= 0.0:
             _add_trail_mark(trail_kind, car.sim.position, car.sim.heading)
             _trail_timers[i] = 0.085 if trail_kind == "wake" else (0.18 if trail_kind == "dust" else 0.11)
-        _check_checkpoint(i)
+    # Alternate dynamic/static constraints: a prop correction can otherwise
+    # reinsert a car into its neighbour at the very end of the frame.
+    for iteration in range(64):
+        var touching := _resolve_vehicle_collisions()
+        for i in range(cars.size()):
+            if _contact_active(i) and _resolve_obstacle_collision(i):
+                touching = true
+        if not touching:
+            break
+    for i in range(cars.size()):
+        if _contact_active(i) and not _resolve_surface_fall(i):
+            _check_checkpoint(i)
     _update_trail_marks(dt)
     engine_speed_changed.emit(absf(cars[0].sim.speed) / cars[0].sim.max_speed)
     if _race_clock >= 0.12:
@@ -163,6 +191,9 @@ func _spawn_field() -> void:
         var skill := 0.96 + float(i % 4) * 0.025
         var paint_color: Color = player_color if i == 0 else npc_colors[i - 1]
         car.configure(start, tangent.angle(), vehicle_id, str(spec.name), i == 0, skill, spec, paint_color)
+        if map_id == "kitchen":
+            car.sim.max_speed = minf(car.sim.max_speed, float(kitchen_layout.get("max_driving_speed", 125.0)))
+            car.sim.reverse_speed = minf(car.sim.reverse_speed, car.sim.max_speed)
         add_child(car)
         cars.append(car)
         progress.append(RaceProgressScript.new(track.size(), lap_goal))
@@ -194,6 +225,46 @@ func _npc_vehicle_id(slot: int) -> String:
     if choices.is_empty():
         return player_vehicle_id
     return str(choices[(slot - 1) % choices.size()])
+
+func _driving_target(car_index: int) -> Vector2:
+    var next: int = progress[car_index].next_checkpoint
+    var target: Vector2 = track[next]
+    if map_id != "kitchen":
+        return target
+    var origin: Vector2 = track[posmod(next - 1, track.size())]
+    var tangent := (target - origin).normalized()
+    var normal := tangent.orthogonal()
+    var point: Vector2 = cars[car_index].sim.position
+    var along := (point - origin).dot(tangent)
+    var nearest := INF
+    var selected: Dictionary = {}
+    for solid in obstacles:
+        var center: Vector2 = solid.position - origin
+        var ahead := center.dot(tangent)
+        var half_along := float(solid.radius)
+        var half_across := float(solid.radius)
+        if solid.has("collision_size"):
+            var half: Vector2 = solid.collision_size * float(solid.get("scale", 1.0)) * 0.5
+            var axis := Vector2.RIGHT.rotated(float(solid.get("rotation", 0.0)))
+            half_along = absf(axis.dot(tangent)) * half.x + absf(axis.orthogonal().dot(tangent)) * half.y
+            half_across = absf(axis.dot(normal)) * half.x + absf(axis.orthogonal().dot(normal)) * half.y
+        var across := center.dot(normal)
+        if ahead + half_along + 65.0 < along or ahead - half_along - along > 500.0 or ahead < 0.0 or ahead > origin.distance_to(target):
+            continue
+        if absf(across) > half_across + 45.0 or bool(solid.get("slippery", false)):
+            continue
+        if ahead < nearest:
+            nearest = ahead
+            selected = {"along": ahead, "across": across, "half_along": half_along, "half_across": half_across}
+    if selected.is_empty():
+        return target
+    var lane := -1.0 if float(selected.across) >= 0.0 else 1.0
+    var lateral := lane * minf(72.0, maxf(52.0, float(selected.half_across) - absf(float(selected.across)) + 36.0))
+    var before := float(selected.along) - float(selected.half_along) - 85.0
+    var after := float(selected.along) + float(selected.half_along) + 85.0
+    var waypoint := before if along < before - 25.0 else after
+    var detour := origin + tangent * waypoint + normal * lateral
+    return detour if _is_supported_area(detour) else target
 
 func _check_checkpoint(car_index: int) -> void:
     if map_id == "kitchen" and float(recovery_timers[car_index]) > 0.0:
@@ -246,6 +317,8 @@ func _load_surface_textures() -> void:
             _kitchen_counter_texture = load("res://assets/backgrounds/kitchen_counter.png") as Texture2D
         if ResourceLoader.exists("res://assets/backgrounds/kitchen_floor.png"):
             _kitchen_floor_texture = load("res://assets/backgrounds/kitchen_floor.png") as Texture2D
+        if ResourceLoader.exists("res://assets/backgrounds/kitchen_room.png"):
+            _kitchen_room_texture = load("res://assets/backgrounds/kitchen_room.png") as Texture2D
 
 func _load_prop_textures() -> void:
     _prop_textures = {}
@@ -358,30 +431,98 @@ func _resolve_pocket_trap(car_index: int) -> bool:
             return true
     return false
 
+func _contact_active(index: int) -> bool:
+    return not progress[index].finished and (index >= recovery_timers.size() or float(recovery_timers[index]) <= 0.0)
+
+func _record_contact(contact: Dictionary, a: int, b: int = -1) -> void:
+    contact_count += 1
+    contact_events.append({"position": contact.position, "normal": contact.normal, "car_a": a, "car_b": b})
+    if contact_events.size() > 64:
+        contact_events.pop_front()
+
+func _resolve_vehicle_collisions() -> bool:
+    # Position correction is never gated by the sound/decal cooldown.
+    var had_contacts := false
+    for iteration in range(24):
+        var touching := false
+        for i in range(cars.size()):
+            if not _contact_active(i):
+                continue
+            for j in range(i + 1, cars.size()):
+                if not _contact_active(j):
+                    continue
+                var a = cars[i].sim
+                var b = cars[j].sim
+                var contact := Contacts.box_contact(a.position, a.heading, Contacts.CAR_HALF, b.position, b.heading, Contacts.CAR_HALF)
+                if contact.is_empty():
+                    continue
+                touching = true
+                had_contacts = true
+                var normal: Vector2 = contact.normal
+                var inverse_a := 1.0 / maxf(a.mass, 1.0)
+                var inverse_b := 1.0 / maxf(b.mass, 1.0)
+                var inverse_sum := inverse_a + inverse_b
+                var velocity_a := Contacts.velocity(a)
+                var velocity_b := Contacts.velocity(b)
+                var closing := (velocity_a - velocity_b).dot(normal)
+                if closing < -0.001:
+                    var impulse := -(1.0 + Contacts.RESTITUTION) * closing / inverse_sum
+                    Contacts.set_velocity(a, velocity_a + normal * impulse * inverse_a)
+                    Contacts.set_velocity(b, velocity_b - normal * impulse * inverse_b)
+                    if map_id == "kitchen":
+                        a.speed = minf(a.speed, a.max_speed)
+                        b.speed = minf(b.speed, b.max_speed)
+                    _record_contact(contact, i, j)
+                a.position += normal * (float(contact.depth) + Contacts.SKIN) * inverse_a / inverse_sum
+                b.position -= normal * (float(contact.depth) + Contacts.SKIN) * inverse_b / inverse_sum
+                cars[i]._sync_transform()
+                cars[j]._sync_transform()
+        if not touching:
+            break
+    return had_contacts
+
 func _resolve_obstacle_collision(car_index: int) -> bool:
     if car_index < 0 or car_index >= cars.size():
         return false
     var car = cars[car_index]
     if map_id == "kitchen":
+        if not _contact_active(car_index):
+            return false
+        var solids: Array = obstacles.duplicate()
         for fixture in kitchen_layout.get("fixtures", []):
-            if str(fixture.kind) != "stove":
-                continue
-            var solid: Rect2 = fixture.rect.grow(22.0)
-            if not solid.has_point(car.sim.position):
-                continue
-            if float(_collision_cooldowns[car_index]) <= 0.0:
-                car.sim.apply_obstacle_hit(0.56)
-            var point: Vector2 = car.sim.position
-            var exits := [Vector2(solid.position.x - 1.0, point.y), Vector2(solid.end.x + 1.0, point.y), Vector2(point.x, solid.position.y - 1.0), Vector2(point.x, solid.end.y + 1.0)]
-            var closest: Vector2 = exits[0]
-            for exit_point in exits:
-                if point.distance_squared_to(exit_point) < point.distance_squared_to(closest):
-                    closest = exit_point
-            car.sim.position = closest
-            car._sync_transform()
-            if float(_collision_cooldowns[car_index]) <= 0.0:
-                _collision_cooldowns[car_index] = 0.75
-            return true
+            if str(fixture.kind) == "stove":
+                var rect: Rect2 = fixture.rect
+                solids.append({"position": rect.get_center(), "collision_size": rect.size, "kind": "stove"})
+        var hit := false
+        for iteration in range(24):
+            var touching := false
+            for solid in solids:
+                # Slippery liquids are never hard bodies, even if supplied twice.
+                if bool(solid.get("slippery", false)) or str(solid.get("kind", "")) in ["milk_spill", "oil_spill"]:
+                    continue
+                var contact: Dictionary
+                if solid.has("collision_size"):
+                    contact = Contacts.box_contact(car.sim.position, car.sim.heading, Contacts.CAR_HALF, solid.position, float(solid.get("rotation", 0.0)), solid.collision_size * float(solid.get("scale", 1.0)) * 0.5)
+                else:
+                    contact = Contacts.circle_contact(car.sim.position, car.sim.heading, Contacts.CAR_HALF, solid.position, float(solid.radius))
+                if contact.is_empty():
+                    continue
+                hit = true
+                touching = true
+                var normal: Vector2 = contact.normal
+                var velocity := Contacts.velocity(car.sim)
+                var closing := velocity.dot(normal)
+                if closing < -0.001:
+                    Contacts.set_velocity(car.sim, velocity - normal * (1.0 + Contacts.RESTITUTION) * closing)
+                    _record_contact(contact, car_index)
+                car.sim.position += normal * (float(contact.depth) + Contacts.SKIN)
+                car._sync_transform()
+                if float(_collision_cooldowns[car_index]) <= 0.0:
+                    _collision_cooldowns[car_index] = 0.75
+                    _add_trail_mark("dust", car.sim.position, car.sim.heading)
+            if not touching:
+                break
+        return hit
     if float(_collision_cooldowns[car_index]) > 0.0:
         return false
     for obstacle in obstacles:
@@ -713,8 +854,47 @@ func _prop_draw_size(kind: String, radius: float) -> Vector2:
         _:
             return Vector2.ONE * radius * 2.55
 
+func _draw_kitchen_book(prop: Dictionary) -> void:
+    var size: Vector2 = prop.get("draw_size", Vector2(38, 50))
+    var rect := Rect2(-size * 0.5, size)
+    draw_rect(Rect2(rect.position + Vector2(7, 11), size + Vector2(4, 4)), Color(0.06, 0.035, 0.02, 0.28))
+    # Actual page block and spine beneath a full, unmodified cover image.
+    draw_rect(Rect2(rect.position + Vector2(3, 5), size), Color("#d8ceb6"))
+    for page in range(3):
+        draw_line(rect.position + Vector2(6, size.y + 3 + page * 2), rect.end + Vector2(2, 3 + page * 2), Color("#aaa18c"), 1.0, true)
+    var cover: Texture2D = _ad_textures.get(str(prop.get("asset_slot", "book_arila")))
+    if cover != null:
+        draw_texture_rect(cover, rect, false)
+    draw_line(rect.position, rect.position + Vector2(0, size.y), Color("#141e2b"), 5.0, true)
+    draw_line(rect.position + Vector2(3, 1), Vector2(rect.end.x - 2, rect.position.y + 1), Color(1.0, 0.96, 0.84, 0.6), 1.0, true)
+
+func _draw_kitchen_branded_mug(prop: Dictionary) -> void:
+    var radius: float = float(prop.get("radius", 55.0))
+    var ratio: float = radius / 55.0
+    # Coffee is recessed inside a glazed ceramic body; lettering is on its front rim.
+    _draw_ellipse(Vector2(5, 12) * ratio, Vector2(66, 64) * ratio, Color(0.055, 0.035, 0.02, 0.27))
+    _draw_ellipse(Vector2(57, -3) * ratio, Vector2(24, 28) * ratio, Color("#c8c0ac"))
+    _draw_ellipse(Vector2(58, -5) * ratio, Vector2(14, 17) * ratio, Color("#655445"))
+    _draw_ellipse(Vector2(0, 5) * ratio, Vector2(58, 61) * ratio, Color("#d4cbb6"))
+    _draw_ellipse(Vector2(0, 0), Vector2(58, 58) * ratio, Color("#f5edda"))
+    _draw_ellipse(Vector2(0, -13) * ratio, Vector2(43, 36) * ratio, Color("#bdb29c"))
+    _draw_ellipse(Vector2(0, -15) * ratio, Vector2(39, 32) * ratio, Color("#482b1b"))
+    draw_arc(Vector2(0, -15) * ratio, 34.0 * ratio, PI * 1.07, PI * 1.85, 32, Color("#ba8951"), 2.0 * ratio, true)
+    draw_arc(Vector2(-4, -18) * ratio, 28.0 * ratio, PI * 1.1, PI * 1.7, 28, Color(0.97, 0.83, 0.57, 0.36), 1.5 * ratio, true)
+    var font := ThemeDB.fallback_font
+    var font_size: int = maxi(10, int(13 * ratio))
+    for line in [{"text": "DOKONALÁ", "y": 35.0}, {"text": "KÁVA", "y": 51.0}]:
+        var width: float = font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+        draw_string(font, Vector2(-width * 0.5, float(line.y) * ratio), line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#51331f"))
+
 func _draw_generated_prop(prop: Dictionary) -> void:
     var kind := str(prop.get("kind", ""))
+    if map_id == "kitchen" and kind == "book":
+        _draw_kitchen_book(prop)
+        return
+    if map_id == "kitchen" and kind == "mug" and str(prop.get("asset_slot", "")) == "dokonalakava":
+        _draw_kitchen_branded_mug(prop)
+        return
     var radius := float(prop.get("radius", 16.0))
     var prop_texture: Texture2D = _prop_textures.get(_prop_sprite_key(prop)) as Texture2D
     if prop_texture != null:
@@ -953,6 +1133,9 @@ func _draw_kitchen_chalk() -> void:
     draw_string(ThemeDB.fallback_font, track[0] + Vector2(-42, -112), "START / CÍL", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, Color("#fff9e8"))
 
 func _draw_kitchen_background() -> void:
+    if _kitchen_room_texture != null:
+        draw_texture_rect(_kitchen_room_texture, Rect2(Vector2.ZERO, world_size), false)
+        return
     draw_rect(Rect2(Vector2.ZERO, world_size), Color("#b9a78b"))
     if _kitchen_floor_texture != null:
         draw_texture_rect(_kitchen_floor_texture, Rect2(Vector2.ZERO, world_size), true)
@@ -999,6 +1182,8 @@ func _draw_kitchen_background() -> void:
                 draw_line(Vector2(x - 16 + rib * 8, rect.position.y + 3), Vector2(x - 16 + rib * 8, rect.end.y - 3), Color(0.35, 0.24, 0.14, 0.34), 2.0)
 
 func _draw_kitchen_fixtures() -> void:
+    if _kitchen_room_texture != null:
+        return
     for fixture in kitchen_layout.get("fixtures", []):
         var rect: Rect2 = fixture.rect
         if str(fixture.kind) == "sink":

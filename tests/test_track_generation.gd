@@ -12,8 +12,10 @@ func _initialize() -> void:
     assert(first.obstacles.size() >= 4, "each surface should place slowing obstacles along its course")
     for obstacle in first.obstacles:
         var obstacle_distance := _distance_to_route(obstacle.position, route)
-        if obstacle_distance > 36.0:
-            printerr("FAIL: obstacle %s is %.1f px from the driving surface (limit 36.0)" % [str(obstacle.kind), obstacle_distance])
+        # Only the two large kitchen heroes sit beside rather than on the centerline.
+        var limit: float = 86.0 if str(obstacle.asset_slot) in ["book_arila", "dokonalakava"] else 36.0
+        if obstacle_distance > limit:
+            printerr("FAIL: obstacle %s is %.1f px from the driving surface (limit %.1f)" % [str(obstacle.kind), obstacle_distance, limit])
             quit(1)
             return
     for map_id in RaceRules.MAP_IDS:
@@ -79,8 +81,18 @@ func _has_clear_lane(layout: Dictionary) -> bool:
             var candidate: Vector2 = midpoint + normal * lane_offset
             var blocked := false
             for obstacle in obstacles:
-                if candidate.distance_to(obstacle.position) <= float(obstacle.radius) + 22.0:
-                    blocked = true
+                if layout.has("geometry_scale"):
+                    var scale: float = float(obstacle.scale)
+                    if str(obstacle.get("collision_kind", "circle")) == "box":
+                        var local: Vector2 = (candidate - Vector2(obstacle.position)).rotated(-float(obstacle.rotation))
+                        var half: Vector2 = Vector2(obstacle.collision_size) * scale * 0.5
+                        blocked = local.distance_to(local.clamp(-half, half)) <= 22.0
+                    else:
+                        blocked = candidate.distance_to(obstacle.position) <= float(obstacle.radius) * scale + 22.0
+                else:
+                    # Preserve every other map's original corridor exclusion.
+                    blocked = candidate.distance_to(obstacle.position) <= float(obstacle.radius) + 22.0
+                if blocked:
                     break
             if not blocked:
                 has_open_line = true

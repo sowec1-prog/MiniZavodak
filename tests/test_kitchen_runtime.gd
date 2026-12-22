@@ -26,24 +26,24 @@ func _run() -> void:
     world.set_physics_process(false)
     if not check(world.get("kitchen_layout") is Dictionary, "runtime retains whole kitchen layout"):
         return
-    if not check(world.get("world_size") == Vector2(4000, 2400), "kitchen camera uses expanded world"):
+    if not check(world.get("world_size") == Vector2(6000, 3600), "kitchen camera uses expanded world"):
         return
     var camera: Camera2D = world.cameras_by_player.local_player_1
-    if not check(camera.limit_right == 4000 and camera.limit_bottom == 2400 and camera.zoom == Vector2(1.45, 1.45) and camera.get_parent() == world.cars[0], "actual follow camera limits and zoom"):
+    if not check(camera.limit_right == 6000 and camera.limit_bottom == 3600 and camera.zoom == Vector2(1.45, 1.45) and camera.get_parent() == world.cars[0], "actual follow camera limits and zoom"):
         return
     if not check(world.has_method("_is_supported_area"), "kitchen supports table, counter and bridges, excluding sink"):
         return
-    for point in [Vector2(800, 1040), Vector2(2600, 1000), Vector2(2200, 1010), Vector2(2200, 1840)]:
+    for point in [Vector2(800, 1040) * 1.5, Vector2(2600, 1000) * 1.5, Vector2(2200, 1010) * 1.5, Vector2(2200, 1840) * 1.5]:
         if not check(world._is_supported_area(point), "supported surface at %s" % point):
             return
-    for point in [Vector2(2200, 1400), Vector2(100, 100), Vector2(3200, 380)]:
+    for point in [Vector2(2200, 1400) * 1.5, Vector2(100, 100), Vector2(3200, 380) * 1.5]:
         if not check(not world._is_supported_area(point), "floor and sink are void at %s" % point):
             return
     var car = world.cars[0]
     var state = world.progress[0]
     var before_time: float = world._race_time
     world._active_shortcut_targets[0] = 3
-    car.sim.position = Vector2(2200, 1400)
+    car.sim.position = Vector2(2200, 1400) * 1.5
     car.sim.speed = 250.0
     world._physics_process(0.016)
     if not check(world.fall_counts[0] == 1 and world.recovery_timers[0] > 0.9 and car.sim.speed == 0.0, "actual simulation detects falling and freezes car"):
@@ -67,32 +67,32 @@ func _run() -> void:
         world.recovery_timers[0] = 0.0
         state.next_checkpoint = 0
         var last_index: int = world.track.size() - 1
-        car.sim.position = Vector2(3200, 380)
+        car.sim.position = Vector2(3200, 380) * 1.5
         world._physics_process(0.016)
         world._check_checkpoint(0)
         if not check(state.next_checkpoint == 0 and state.laps_completed == 0 and car.sim.position == world.track[last_index], "repeated sink falls cannot award finish or lap"):
             return
     world.recovery_timers[0] = 0.0
     state.next_checkpoint = 4
-    car.sim.position = Vector2(2200, 1010)
+    car.sim.position = Vector2(2200, 1010) * 1.5
     car.sim.heading = 0.0
     car.sim.speed = 100.0
     var fall_count: int = world.fall_counts[0]
     world._physics_process(0.016)
-    if not check(world.fall_counts[0] == fall_count and car.sim.position.x > 2200, "actual simulation crosses supported plank"):
+    if not check(world.fall_counts[0] == fall_count and car.sim.position.x > 3300, "actual simulation crosses supported plank"):
         return
     world.recovery_timers[0] = 0.0
-    car.sim.position = Vector2(2985, 1160)
+    car.sim.position = Vector2(2985, 1160) * 1.5
     car.sim.heading = 0.0
     car.sim.speed = 250.0
     world._collision_cooldowns[0] = 0.0
     world._physics_process(0.016)
     if not check(car.sim.speed < 160.0 and world.fall_counts[0] == fall_count, "solid stove edge slows actual car without falling"):
         return
-    car.sim.position = Vector2(3002, 1160)
+    car.sim.position = Vector2(3002, 1160) * 1.5
     car.sim.speed = 90.0
     world._physics_process(0.016)
-    if not check(car.sim.position.x < 2978.0, "stove remains solid during impact cooldown"):
+    if not check(car.sim.position.x < 4467.0, "stove remains solid during impact cooldown"):
         return
     if not check(world._render_track.size() == world.track.size() + 1 and world._render_track[0] == world._render_track[-1], "kitchen render route is exact closed physics polyline, never unsafe spline"):
         return
@@ -137,14 +137,17 @@ func _run() -> void:
     if not check(car.sim.heading > 0.0 and car.sim.heading < dry_turn * 0.5, "actual kitchen milk reduces steering grip"):
         return
     var obstacle: Dictionary = world.obstacles[0]
-    car.sim.position = obstacle.position
+    var impact_heading: float = obstacle.get("rotation", 0.0)
+    var impact_half: float = obstacle.get("collision_size", Vector2.ONE * float(obstacle.radius) * 2.0).x * float(obstacle.get("scale", 1.0)) * 0.5
+    car.sim.position = obstacle.position - Vector2.RIGHT.rotated(impact_heading) * (impact_half + 35.0)
+    car.sim.heading = impact_heading
     car.sim.speed = 240.0
     world._collision_cooldowns[0] = 0.0
     world._physics_process(0.016)
     if not check(car.sim.speed < 150.0, "existing generated obstacle still slows actual car"):
         return
     var player_time: float = world._race_time
-    world.cars[1].sim.position = Vector2(2200, 1400)
+    world.cars[1].sim.position = Vector2(2200, 1400) * 1.5
     world.recovery_timers[1] = 0.0
     world._physics_process(0.016)
     if not check(world.fall_counts[1] > 0 and world.fall_penalties[1] >= 3.0 and world._race_time < player_time + 0.1, "NPC fall recovery is per-car and never charges player"):

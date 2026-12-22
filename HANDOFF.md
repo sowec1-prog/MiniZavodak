@@ -1,6 +1,23 @@
 # Mini závoďák — předávka
 
-## Aktuální dodávka: první mapa kuchyně / jídelna
+## Aktuální dodávka: minutová kuchyně, pevné kolize a čitelné rekvizity (22. 12. 2026)
+
+- Svět **6000×3600**, dvě skutečně podporované plochy, dřez jako otvor, pevný sporák a dva dřevěné přejezdy. Originální podklad je lokální 3D PBR render `assets/backgrounds/kitchen_room.png` (**4096×2458**); generátor: `godot --path . --rendering-method forward_plus --script tools/render_kitchen_room.gd`. Jde o render, nikoli fotografii.
+- Uzavřený 18bodový křídový okruh, žádný asfalt; bezpečné změny podle seedu, užitečné i slepé odbočky, normální kamera na hráči při zoomu 1,45. Plochy a vybavení zůstávají pevné, seed mění body a rekvizity — nejde o libovolně náhodnou topologii místnosti.
+- Běžná fyzika hráče projela celé kolo za **92,583 s**, přes oba přejezdy, bez teleportování či čekání před cílem. Nezávislý test 512 seedů má konzervativní dolní mez **71,658 s** včetně legálních zkratek a poloměrů checkpointů. Kuchyň má vlastní skutečný rychlostní limit **125 px/s**; nejde o časovou závoru v cíli. Ostatní mapy a katalogové údaje v nezměněné garáži tento limit nemění.
+- Auta používají orientované tělo 80×40, hmotnostní impulzy, odraz a trvalé oddělování i během cooldownu. Fyzika dělí pohyb na kroky nejvýše 4 px proti průjezdu skrz. Talíře/hrnky jsou pevné kruhy, velká Arila pevný obdélník 130×180; nárazy zpomalí a odrazí.
+- **Arila leží na stole**, má celou čitelnou obálku, stránky a stín, viditelný rozměr odpovídá kolizi. **DOKONALÁ KÁVA je čitelný nápis přímo na keramickém hrnku**, nikoli jen logo na sáčku. NPC objíždějí předměty; všech pět dokončilo kolo za **94,800 simulovaných s**.
+- Mléko je kluzké, okraje/prkna/dřez umožňují pád. Návrat na validovaný checkpoint, 1 s zastavení a **+3 s** penalizace, bez přidaného kola.
+- **25/25 testů PASS** (20 Godot, 5 Python), včetně 31 kolizních kontrol, 89 runtime kontrol a dvou nativních renderových regresí. Úplný běh zkontrolován rodičovským agentem.
+- Snímky z připravených skutečných herních stavů, normální follow kamera beze změny zoomu, všechny **1280×720**: `screenshots/kitchen-start.png`, `kitchen-crossing.png`, `kitchen-counter.png`, `kitchen-collision.png`; navíc `kitchen-stove.png`. Kolizní snímek používá opravdový solver, který auta zpomalil a oddělil; není to ruční výsledek odrazu.
+- Chráněné `scripts/main.gd`, `scripts/vehicle_palette.gd`, `menu_table.png` a `garage_shelves.png` jsou SHA-256 shodné s počátkem zadání. Menu ani garáž se neměnily.
+- Windows export **147 285 360 B**, instalátor **64 629 696 B**. Přes běžné menu a garáž byl spuštěn přesný nový export a vizuálně ověřena nová kuchyň. Instalace do izolované scratch složky, shoda nainstalovaného EXE a vytvoření Start zástupce PASS; následná odinstalace odstranila soubory, nově vytvořeného zástupce i registrační záznam. Před testem nebyla existující instalace ani dotčený zástupce. Desktopový zástupce nebyl v tomto testu zvolen.
+- Pomoc IA při implementaci, originálním renderu a ověřování. Toto není fyzický test ani ověření online multiplayeru.
+- Publikace této dodávky je zaznamenána v navazujícím odstavci po vzdáleném ověření.
+
+## Historie: první kuchyňská dodávka — následující údaje jsou starší
+
+## Předchozí dodávka: první mapa kuchyně / jídelna
 
 - Mapa `kitchen` má svět **4000×2400**, snídaňový stůl a kamennou linku s dřezem a čtyřplotýnkovým sporákem. Dva dřevěné přejezdy vedou na linku a zpět.
 - Trať je uzavřený 18bodový křídový okruh přímo na povrchu, bez asfaltu či šedého oválu. Délka přes 7500 herních px; kamera sleduje hráče při původním zoomu 1,45.

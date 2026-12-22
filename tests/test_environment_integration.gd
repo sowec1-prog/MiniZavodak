@@ -26,7 +26,10 @@ func _run() -> void:
     if not _check(not book.is_empty(), "a book should be a collidable kitchen obstacle"):
         return
     kitchen.cars[0].sim.speed = 200.0
-    kitchen.cars[0].sim.position = book.position
+    var impact_heading: float = book.get("rotation", 0.0)
+    var impact_half: float = book.get("collision_size", Vector2.ONE * float(book.radius) * 2.0).x * float(book.get("scale", 1.0)) * 0.5
+    kitchen.cars[0].sim.heading = impact_heading
+    kitchen.cars[0].sim.position = book.position - Vector2.RIGHT.rotated(impact_heading) * (impact_half + 35.0)
     if not _check(kitchen._resolve_obstacle_collision(0), "book collision should be detected in the scene"):
         return
     if not _check(kitchen.cars[0].sim.speed < 200.0, "book impact should slow the player's car"):

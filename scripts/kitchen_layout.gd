@@ -1,6 +1,11 @@
 extends RefCounted
 class_name KitchenLayout
 
+const GEOMETRY_SCALE := 1.5
+const MAX_DRIVING_SPEED := 125.0
+const MINIMUM_LAP_SECONDS := 60.0
+const CHECKPOINT_RADIUS := 66.0
+
 # Sink is a hole; stove stays supported and is handled as a solid fixture by the world.
 static func is_supported(point: Vector2, layout: Dictionary) -> bool:
     for fixture in layout.fixtures:
@@ -25,15 +30,23 @@ static func generate(seed_value: int) -> Dictionary:
     # Keep both narrow ramps and their approach/exit points perfectly aligned.
     for i in [1, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17]:
         route[i] += Vector2(rng.randf_range(-18.0, 18.0), rng.randf_range(-18.0, 18.0))
+    for i in range(route.size()):
+        route[i] *= GEOMETRY_SCALE
     var layout: Dictionary = {
-        "world_size": Vector2(4000, 2400),
+        "world_size": Vector2(6000, 3600), "geometry_scale": GEOMETRY_SCALE,
         "surfaces": [{"id": "table", "rect": Rect2(140, 650, 1900, 1500)}, {"id": "counter", "rect": Rect2(2400, 160, 1430, 2000)}],
         "bridges": [{"id": "outbound", "rect": Rect2(1950, 900, 550, 220)}, {"id": "return", "rect": Rect2(1950, 1730, 550, 220)}],
         "fixtures": [{"kind": "sink", "rect": Rect2(2940, 250, 650, 260)}, {"kind": "stove", "rect": Rect2(3000, 1050, 320, 280)}],
         "route": route, "shortcuts": [], "props": [],
         "obstacles": [], "surface_hazards": [], "pockets": [],
     }
+    for region in layout.surfaces + layout.bridges + layout.fixtures:
+        var rect: Rect2 = region.rect
+        region.rect = Rect2(rect.position * GEOMETRY_SCALE, rect.size * GEOMETRY_SCALE)
     layout.shortcuts = _generate_shortcuts(route, rng)
+    layout.max_driving_speed = MAX_DRIVING_SPEED
+    layout.minimum_lap_seconds = MINIMUM_LAP_SECONDS
+    layout.conservative_lap_seconds = _shortest_checkpoint_distance(route, layout.shortcuts) / MAX_DRIVING_SPEED
     layout.props = _generate_props(route, rng)
     for prop in layout.props:
         if bool(prop.collidable):
@@ -41,6 +54,25 @@ static func generate(seed_value: int) -> Dictionary:
         if bool(prop.slippery):
             layout.surface_hazards.append(prop)
     return layout
+
+# Forward checkpoint graph, unrolled once so the closing edge reaches node N.
+# Chord minus both checkpoint radii underestimates any supported physical path;
+# acceleration, corners, collisions and dead-end detours can only add time.
+static func _shortest_checkpoint_distance(route: PackedVector2Array, branches: Array) -> float:
+    var distances: Array[float] = []
+    distances.resize(route.size() + 1)
+    distances.fill(INF)
+    distances[0] = 0.0
+    for i in range(route.size()):
+        var edge: float = maxf(0.0, route[i].distance_to(route[(i + 1) % route.size()]) - 2.0 * CHECKPOINT_RADIUS)
+        distances[i + 1] = minf(distances[i + 1], distances[i] + edge)
+        for branch in branches:
+            var destination: int = int(branch.to)
+            if bool(branch.dead_end) or int(branch.from) != i or destination <= i or destination >= route.size():
+                continue
+            var chord: float = maxf(0.0, route[i].distance_to(route[destination]) - 2.0 * CHECKPOINT_RADIUS)
+            distances[destination] = minf(distances[destination], distances[i] + chord)
+    return distances[route.size()]
 
 static func _generate_shortcuts(route: PackedVector2Array, rng: RandomNumberGenerator) -> Array:
     var roll: int = rng.randi_range(0, 3)
@@ -53,7 +85,7 @@ static func _generate_shortcuts(route: PackedVector2Array, rng: RandomNumberGene
             "points": PackedVector2Array([start, start.lerp(finish, 0.5), finish])})
     if roll == 2 or roll == 3:
         var start: Vector2 = route[16]
-        var finish: Vector2 = start + Vector2(rng.randf_range(190.0, 230.0), rng.randf_range(-35.0, 35.0))
+        var finish: Vector2 = start + Vector2(rng.randf_range(190.0, 230.0), rng.randf_range(-35.0, 35.0)) * GEOMETRY_SCALE
         branches.append({"from": 16, "to": -1, "dead_end": true,
             "points": PackedVector2Array([start, start.lerp(finish, 0.55), finish])})
     return branches
@@ -74,29 +106,34 @@ static func _generate_props(route: PackedVector2Array, rng: RandomNumberGenerato
         var side: float = -1.0 if rng.randf() < 0.5 else 1.0
         var position: Vector2 = a.lerp(b, fraction) + normal * side * rng.randf_range(28.0, 34.0)
         var slot: String = ""
-        if i == 2:
-            slot = "book_arila"
-        elif i == 3:
+        if i == 3:
             slot = "book_odkaz"
-        elif i in [4, 5]:
-            slot = "dokonalakava"
         props.append(_prop(kinds[i], position, rng.randf_range(14.0, 24.0), tangent.angle() + rng.randf_range(-0.2, 0.2), true, false, slot, true, rng))
     props.append(_prop("milk_spill", route[14].lerp(route[15], 0.62), 68.0, rng.randf_range(-0.2, 0.2), false, true, "", true, rng))
     # Breakfast clutter stays inside the broad table interior, not floating in the gap.
     var decor_kinds: Array[String] = ["crumbs", "napkin", "plate", "mug", "cutlery"]
     for i in range(20):
         var position := Vector2(850.0 + float(i % 5) * 145.0, 1300.0 + float(i / 5) * 80.0)
-        position += Vector2(rng.randf_range(-15.0, 15.0), rng.randf_range(-15.0, 15.0))
+        position = (position + Vector2(rng.randf_range(-15.0, 15.0), rng.randf_range(-15.0, 15.0))) * GEOMETRY_SCALE
         props.append(_prop(decor_kinds[i % decor_kinds.size()], position, rng.randf_range(10.0, 18.0), rng.randf_range(-PI, PI), false, false, "", false, rng))
     # Readable breakfast place setting in the ordinary start-camera view.
-    props.append(_prop("plate", Vector2(905, 818), 57.0, 0.06, false, false, "", false, rng))
-    props.append(_prop("coffee_cup", Vector2(745, 840), 31.0, -0.15, false, false, "dokonalakava", false, rng))
-    props.append(_prop("cutlery", Vector2(1020, 820), 30.0, 1.4, false, false, "", false, rng))
-    props.append(_prop("napkin", Vector2(575, 828), 44.0, -0.12, false, false, "", false, rng))
-    props.append(_prop("crumbs", Vector2(1055, 895), 20.0, 0.0, false, false, "", false, rng))
-    var opening: Vector2 = route[0].lerp(route[1], 0.45)
-    var opening_normal: Vector2 = (route[1] - route[0]).normalized().orthogonal()
-    props.append(_prop("mug", opening + opening_normal * 31.0, 22.0, 0.2, true, false, "", true, rng))
+    props.append(_prop("plate", Vector2(905, 818) * GEOMETRY_SCALE, 57.0, 0.06, false, false, "", false, rng))
+    props.append(_prop("coffee_cup", Vector2(745, 840) * GEOMETRY_SCALE, 31.0, -0.15, false, false, "", false, rng))
+    props.append(_prop("cutlery", Vector2(1020, 820) * GEOMETRY_SCALE, 30.0, 1.4, false, false, "", false, rng))
+    props.append(_prop("napkin", Vector2(575, 828) * GEOMETRY_SCALE, 44.0, -0.12, false, false, "", false, rng))
+    props.append(_prop("crumbs", Vector2(1055, 895) * GEOMETRY_SCALE, 20.0, 0.0, false, false, "", false, rng))
+    # Fixed world-size heroes; normalized opening tangent follows every safe seed.
+    # Upright 180px cover spans across the chalk; 85px offset leaves a clear opposite lane.
+    var tangent: Vector2 = (route[1] - route[0]).normalized()
+    var normal := Vector2(-tangent.y, tangent.x)
+    var book: Dictionary = _prop("book", route[0] + tangent * 300.0 + normal * 85.0, 65.0, tangent.angle(), true, false, "book_arila", true, rng)
+    book.merge({"draw_size": Vector2(130, 180), "collision_kind": "box", "collision_size": Vector2(130, 180), "physical": true}, true)
+    book.scale = 1.0
+    props.push_front(book)
+    var mug: Dictionary = _prop("mug", route[0] + tangent * 600.0 + normal * 60.0, 55.0, tangent.angle(), true, false, "dokonalakava", true, rng)
+    mug.merge({"draw_size": Vector2(150, 140), "collision_kind": "circle", "physical": true}, true)
+    mug.scale = 1.0
+    props.insert(1, mug)
     return props
 
 static func _prop(kind: String, position: Vector2, radius: float, rotation: float, collidable: bool, slippery: bool, asset_slot: String, on_track: bool, rng: RandomNumberGenerator) -> Dictionary:

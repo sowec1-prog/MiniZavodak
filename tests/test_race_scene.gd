@@ -35,7 +35,10 @@ func _run() -> void:
     assert(player_state.next_checkpoint == 2, "crossing the next checkpoint should advance lap progress")
 
     var obstacle: Dictionary = race.obstacles[0]
-    race.cars[0].sim.position = obstacle.position
+    var impact_heading: float = obstacle.get("rotation", 0.0)
+    var impact_half: float = obstacle.get("collision_size", Vector2.ONE * float(obstacle.radius) * 2.0).x * float(obstacle.get("scale", 1.0)) * 0.5
+    race.cars[0].sim.heading = impact_heading
+    race.cars[0].sim.position = obstacle.position - Vector2.RIGHT.rotated(impact_heading) * (impact_half + 35.0)
     race.cars[0].sim.speed = 200.0
     assert(race._resolve_obstacle_collision(0), "touching an obstacle should register a collision")
     var hit_speed: float = race.cars[0].sim.speed
